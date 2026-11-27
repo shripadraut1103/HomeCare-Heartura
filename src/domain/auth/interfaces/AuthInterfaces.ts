@@ -40,6 +40,7 @@ export interface LockScreenUser {
 export interface AuthState {
   isLoggedIn: boolean;
   locked: boolean;
+  lastActiveAt: number | null;
   lockScreenUser: LockScreenUser | null;
   loading: boolean;
   accessToken: string | null;

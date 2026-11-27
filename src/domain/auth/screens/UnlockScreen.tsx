@@ -31,7 +31,8 @@ const STATUS_COPY: Record<
   },
   scanning: {
     title: 'Scanning...',
-    message: "Unlock with Face ID or fingerprint. Tap the icon if it doesn't start on its own.",
+    message:
+      "Unlock with Face ID or fingerprint. Tap the icon if it doesn't start on its own. The app locks after 5 minutes of no activity.",
   },
   failed: {
     title: "Couldn't verify it's you",
@@ -69,8 +70,11 @@ export default function UnlockScreen() {
       : STATUS_COPY[status];
   const isBusy = status === 'scanning' || status === 'success';
 
+  const lockedOver = useAppSelector((state) => state.auth.isLoggedIn && state.auth.locked);
+
   const goToPassword = () => {
     dispatch(choosePasswordSignIn());
+    if (lockedOver) return;
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };

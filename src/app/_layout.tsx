@@ -12,6 +12,9 @@ import { PersistGate } from 'redux-persist/integration/react';
 
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { ToastHost } from '@/components/ToastHost';
+import { isIdleSince, lockAfterInactivityAction } from '@/domain/auth/autoLock';
+import { AutoLock } from '@/domain/auth/components/AutoLock';
+import { useLockScreen } from '@/domain/auth/hooks/useLockScreen';
 import { useSessionProfile } from '@/domain/auth/hooks/useSessionProfile';
 import { lockSession } from '@/domain/auth/store/AuthReducer';
 import { useApplyAppearance } from '@/domain/profile/hooks/useApplyAppearance';
@@ -21,13 +24,16 @@ import { persistor, store } from '@/store/storeConfig';
 const PUSHED_SCREEN = { animation: 'ios_from_right', fullScreenGestureEnabled: true } as const;
 
 const lockOnLaunch = () => {
-  if (store.getState().preferences.biometricUnlock) store.dispatch(lockSession());
+  const { preferences, auth } = store.getState();
+  if (preferences.biometricUnlock) store.dispatch(lockSession());
+  else if (isIdleSince(auth.lastActiveAt)) void store.dispatch(lockAfterInactivityAction());
 };
 
 function RootNavigator() {
   const isLoggedIn = useAppSelector((state) => state.auth.isLoggedIn);
   useApplyAppearance();
   useSessionProfile();
+  useLockScreen();
 
   return (
     <Stack
@@ -55,6 +61,10 @@ function RootNavigator() {
         <Stack.Screen name="add-note" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="add-insurance" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="upload-document" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen
+          name="lock"
+          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!isLoggedIn}>
         <Stack.Screen name="(auth)" />
@@ -73,9 +83,11 @@ export default function RootLayout() {
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
-              <BottomSheetModalProvider>
-                <RootNavigator />
-              </BottomSheetModalProvider>
+              <AutoLock>
+                <BottomSheetModalProvider>
+                  <RootNavigator />
+                </BottomSheetModalProvider>
+              </AutoLock>
             </KeyboardProvider>
             <StatusBar style="auto" />
             <ToastHost />

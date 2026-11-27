@@ -33,7 +33,6 @@ import {
   fetchPatientAction,
   fetchPatientChartAction,
   updateIncidentAction,
-  uploadDocumentAction,
 } from '@/domain/patients/store/async-actions/PatientAsyncActions';
 
 const note = (id: string, critical: boolean) => ({
@@ -529,22 +528,10 @@ describe('PatientsReducer per-resource loading', () => {
     );
     state = PatientsReducer(
       state,
-      uploadDocumentAction.fulfilled({ data: document }, 'r3', {
-        patientId: 'p1',
-        upload: {
-          section: 'providers',
-          category: 'isp',
-          file: { uri: 'file:///isp.pdf', name: 'isp.pdf', type: 'application/pdf' },
-        },
-      })
-    );
-    state = PatientsReducer(
-      state,
       createAllergyAction.fulfilled(failed, 'r4', { patientId: 'p1', body: { substance: 'x' } })
     );
     expect(state.charts.p1.allergies.map((item) => item.id)).toEqual(['a2']);
     expect(state.charts.p1.notes[0].id).toBe('n9');
-    expect(state.charts.p1.documents[0].id).toBe('doc1');
   });
 });
 

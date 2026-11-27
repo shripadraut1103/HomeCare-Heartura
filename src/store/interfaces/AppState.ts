@@ -4,6 +4,7 @@ import type { CommunicationsState } from '@/domain/communications/interfaces/Com
 import type { LogsState } from '@/domain/logs/interfaces/LogInterfaces';
 import type { NotesState } from '@/domain/notes/store/NotesReducer';
 import type { NotificationsState } from '@/domain/notifications/interfaces/NotificationInterfaces';
+import type { PatientDocumentsState } from '@/domain/patients/interfaces/DocumentInterfaces';
 import type { PatientsState } from '@/domain/patients/interfaces/PatientInterfaces';
 import type {
   AvailabilityState,
@@ -23,6 +24,7 @@ export interface AppState {
   logs: LogsState;
   notes: NotesState;
   notifications: NotificationsState;
+  patientDocuments: PatientDocumentsState;
   patients: PatientsState;
   preferences: PreferencesState;
   profile: ProfileState;

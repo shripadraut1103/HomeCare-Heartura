@@ -3,6 +3,7 @@ import type { LoginFormValues } from '@/domain/auth/schemas/loginSchema';
 import authReducer, {
   choosePasswordSignIn,
   lockSession,
+  markLastActive,
   resetAuthReducer,
   unlockSession,
 } from '@/domain/auth/store/AuthReducer';
@@ -182,10 +183,10 @@ describe('AuthReducer', () => {
   describe('app lock', () => {
     const signedIn = { ...initialState, isLoggedIn: true, refreshToken: 'refresh-1' };
 
-    it('locks a signed-in session', () => {
+    it('locks a signed-in session without leaving it, so open screens stay mounted', () => {
       const state = authReducer(signedIn, lockSession());
 
-      expect(state).toMatchObject({ isLoggedIn: false, locked: true, refreshToken: 'refresh-1' });
+      expect(state).toMatchObject({ isLoggedIn: true, locked: true, refreshToken: 'refresh-1' });
     });
 
     it('does not lock when nobody is signed in', () => {
@@ -198,7 +199,17 @@ describe('AuthReducer', () => {
       expect(state).toMatchObject({ isLoggedIn: true, locked: false });
     });
 
-    it('stays signed out but unlocked when the user picks the password', () => {
+    it('signs out right away while the logout request is still running', () => {
+      const state = authReducer(signedIn, logoutAction.pending('request-id'));
+
+      expect(state).toMatchObject({ isLoggedIn: false, refreshToken: 'refresh-1' });
+    });
+
+    it('remembers when the app was last used', () => {
+      expect(authReducer(signedIn, markLastActive(1234)).lastActiveAt).toBe(1234);
+    });
+
+    it('goes to Sign In, keeping the tokens for Face ID, when the user picks the password', () => {
       const state = authReducer(authReducer(signedIn, lockSession()), choosePasswordSignIn());
 
       expect(state).toMatchObject({ isLoggedIn: false, locked: false });

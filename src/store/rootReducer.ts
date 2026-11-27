@@ -27,6 +27,7 @@ const authPersistConfig: PersistConfig<AuthState> = {
   whitelist: [
     'isLoggedIn',
     'lockScreenUser',
+    'lastActiveAt',
     'accessToken',
     'refreshToken',
     'accessExpiresAt',

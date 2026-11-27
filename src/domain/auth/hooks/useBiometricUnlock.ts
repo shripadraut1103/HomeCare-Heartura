@@ -2,6 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { unlockSession } from '@/domain/auth/store/AuthReducer';
+import AuthService from '@/domain/auth/store/services/AuthServices';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { haptics } from '@/utils/haptics';
 
@@ -39,6 +40,12 @@ export function useBiometricUnlock() {
       });
 
       if (result.success) {
+        const session = await AuthService.getMe();
+        if ('error' in session && session.status === 401) {
+          haptics.error();
+          setStatus('idle');
+          return;
+        }
         haptics.success();
         setStatus('success');
         await new Promise((resolve) => setTimeout(resolve, SUCCESS_DELAY_MS));

@@ -25,6 +25,7 @@ export function ToastHost() {
   const dispatch = useAppDispatch();
   const bottom = useTabBarSpace();
   const { message, type, action, id } = useAppSelector((state) => state.toast);
+  const locked = useAppSelector((state) => state.auth.locked);
 
   useEffect(() => {
     if (!message) return;
@@ -37,7 +38,7 @@ export function ToastHost() {
     // `id` restarts the timer when a new toast replaces the current one.
   }, [id, message, action, dispatch]);
 
-  if (!message) return null;
+  if (!message || locked) return null;
 
   const iconColor =
     type === 'success' ? theme.success : type === 'error' ? theme.error : theme.warning;

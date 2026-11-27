@@ -18,6 +18,7 @@ import { AUTH_REDUCER } from '@/store/constants/StoreConstants';
 const initialState: AuthState = {
   isLoggedIn: false,
   locked: false,
+  lastActiveAt: null,
   lockScreenUser: null,
   loading: false,
   accessToken: null,
@@ -57,7 +58,6 @@ const AuthReducer = createSlice({
     },
     lockSession: (state) => {
       if (!state.isLoggedIn || state.refreshToken === null) return;
-      state.isLoggedIn = false;
       state.locked = true;
     },
     unlockSession: (state) => {
@@ -65,7 +65,11 @@ const AuthReducer = createSlice({
       state.locked = false;
     },
     choosePasswordSignIn: (state) => {
+      state.isLoggedIn = false;
       state.locked = false;
+    },
+    markLastActive: (state, action: PayloadAction<number>) => {
+      state.lastActiveAt = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -110,6 +114,10 @@ const AuthReducer = createSlice({
       .addCase(fetchMeAction.fulfilled, (state, action) => {
         if ('data' in action.payload) state.me = action.payload.data;
       })
+      .addCase(logoutAction.pending, (state) => {
+        state.isLoggedIn = false;
+        state.locked = false;
+      })
       .addCase(logoutAction.fulfilled, () => initialState)
       .addCase(logoutAction.rejected, () => initialState)
       .addMatcher(isFulfilled(fetchProfileAction, updateProfileAction), (state, action) => {
@@ -132,4 +140,5 @@ export const {
   lockSession,
   unlockSession,
   choosePasswordSignIn,
+  markLastActive,
 } = AuthReducer.actions;

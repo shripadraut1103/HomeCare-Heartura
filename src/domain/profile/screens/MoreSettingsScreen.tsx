@@ -21,6 +21,11 @@ export default function MoreSettingsScreen() {
         <SectionHeader title="Security" />
         <ProfileCard padded>
           <ToggleRow
+            divider
+            title="Locks after 5 minutes of no activity"
+            subtitle="Set by the agency for patient privacy. Unlock with Face ID, a fingerprint or the password."
+          />
+          <ToggleRow
             title="Face ID / fingerprint"
             subtitle="Unlock the app with Face ID or a fingerprint instead of the password"
             value={biometric.enabled}

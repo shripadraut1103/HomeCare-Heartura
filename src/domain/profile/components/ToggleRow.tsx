@@ -8,8 +8,8 @@ import { useTheme } from '@/hooks/useTheme';
 type ToggleRowProps = {
   title: string;
   subtitle?: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
+  value?: boolean;
+  onValueChange?: (value: boolean) => void;
   divider?: boolean;
   disabled?: boolean;
 };
@@ -34,13 +34,15 @@ export function ToggleRow({
           </ThemedText>
         ) : null}
       </View>
-      <AppSwitch
-        accessibilityLabel={title}
-        accessibilityHint={subtitle}
-        value={value}
-        disabled={disabled}
-        onValueChange={onValueChange}
-      />
+      {onValueChange ? (
+        <AppSwitch
+          accessibilityLabel={title}
+          accessibilityHint={subtitle}
+          value={value ?? false}
+          disabled={disabled}
+          onValueChange={onValueChange}
+        />
+      ) : null}
     </View>
   );
 }
