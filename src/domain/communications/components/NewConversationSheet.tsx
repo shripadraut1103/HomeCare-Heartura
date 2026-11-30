@@ -41,12 +41,7 @@ export function NewConversationSheet({ ref, onPick }: NewConversationSheetProps)
   const { height } = useWindowDimensions();
 
   return (
-    <AppBottomSheet
-      ref={ref}
-      maxDynamicContentSize={height * MAX_HEIGHT_RATIO}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet ref={ref} maxDynamicContentSize={height * MAX_HEIGHT_RATIO}>
       {() => <NewConversationContent onPick={onPick} />}
     </AppBottomSheet>
   );

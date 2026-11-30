@@ -34,12 +34,7 @@ type CaregiverSignatureSheetProps = {
 
 export function CaregiverSignatureSheet({ ref, onSave }: CaregiverSignatureSheetProps) {
   return (
-    <AppBottomSheet<CaregiverSignatureSheetData>
-      ref={ref}
-      enableContentPanningGesture={false}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<CaregiverSignatureSheetData> ref={ref} enableContentPanningGesture={false}>
       {({ data }) => (data ? <SignatureContent {...data} onSave={onSave} /> : null)}
     </AppBottomSheet>
   );

@@ -41,12 +41,7 @@ export type RescheduleSheetData = { visitId: string };
 
 export function RescheduleSheet({ ref }: { ref: Ref<BottomSheetModal<RescheduleSheetData>> }) {
   return (
-    <AppBottomSheet<RescheduleSheetData>
-      ref={ref}
-      stackBehavior="push"
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<RescheduleSheetData> ref={ref} stackBehavior="push">
       {({ data }) => (data ? <RescheduleLoader visitId={data.visitId} /> : null)}
     </AppBottomSheet>
   );

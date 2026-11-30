@@ -30,11 +30,7 @@ export type BlockSheetData = { block?: BlockedDay };
 
 export function AddBlockSheet({ ref }: { ref: Ref<BottomSheetModal<BlockSheetData>> }) {
   return (
-    <AppBottomSheet<BlockSheetData>
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<BlockSheetData> ref={ref}>
       {({ data }) => <AddBlockContent key={data?.block?.id ?? 'new'} block={data?.block} />}
     </AppBottomSheet>
   );

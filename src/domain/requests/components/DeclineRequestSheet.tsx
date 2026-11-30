@@ -37,11 +37,7 @@ type DeclineRequestSheetProps = {
 
 export function DeclineRequestSheet({ ref, onDecline }: DeclineRequestSheetProps) {
   return (
-    <AppBottomSheet<DeclineRequestSheetData>
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<DeclineRequestSheetData> ref={ref}>
       {({ data }) => (data ? <DeclineContent {...data} onDecline={onDecline} /> : null)}
     </AppBottomSheet>
   );

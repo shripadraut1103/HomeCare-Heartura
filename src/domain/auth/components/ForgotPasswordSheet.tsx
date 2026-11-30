@@ -45,11 +45,7 @@ export function ForgotPasswordSheet({
   ref: Ref<BottomSheetModal<ForgotPasswordSheetData>>;
 }) {
   return (
-    <AppBottomSheet<ForgotPasswordSheetData>
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<ForgotPasswordSheetData> ref={ref}>
       {({ data }) => <ForgotPasswordContent data={data} />}
     </AppBottomSheet>
   );

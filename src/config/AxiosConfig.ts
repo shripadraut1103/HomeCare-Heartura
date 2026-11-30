@@ -21,6 +21,7 @@ const PUBLIC_PATHS = [
 const SESSION_ENDED_CODES = ['AUTH_REQUIRED', 'TENANT_MISMATCH'];
 
 type ApiSession = {
+  getBaseUrl?: () => string;
   getTenant: () => string | null;
   getAccessToken: () => string | null;
   getRefreshToken: () => string | null;
@@ -52,6 +53,7 @@ export const apiClient = create({
 });
 
 apiClient.interceptors.request.use((config) => {
+  config.baseURL = session.getBaseUrl?.() ?? EnvConfig.apiUrl;
   config.headers.set('X-Client', CLIENT);
   config.headers.set('X-Portal', PORTAL);
   config.headers.set('X-Timezone', deviceTimeZone());

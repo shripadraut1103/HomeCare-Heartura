@@ -43,12 +43,7 @@ const OPTIONS: RadioOption<VisitStatus>[] = EDITABLE_VISIT_STATUSES.map((status)
 
 export function ChangeStatusSheet({ ref }: { ref: Ref<BottomSheetModal<ChangeStatusSheetData>> }) {
   return (
-    <AppBottomSheet<ChangeStatusSheetData>
-      ref={ref}
-      stackBehavior="push"
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<ChangeStatusSheetData> ref={ref} stackBehavior="push">
       {({ data }) => (data ? <ChangeStatusContent {...data} /> : null)}
     </AppBottomSheet>
   );

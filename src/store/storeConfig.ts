@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { FLUSH, PAUSE, PERSIST, persistStore, PURGE, REGISTER, REHYDRATE } from 'redux-persist';
 
 import { configureApiSession } from '@/config/AxiosConfig';
+import { apiUrlFor } from '@/config/EnvConfig';
 import { sessionExpired, tokensRefreshed } from '@/domain/auth/store/AuthReducer';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
 import { listenerMiddleware } from '@/store/listenerMiddleware';
@@ -21,6 +22,7 @@ export const createStore = () =>
 const store = createStore();
 
 configureApiSession({
+  getBaseUrl: () => apiUrlFor(store.getState().preferences.apiEnv),
   getTenant: () =>
     store.getState().preferences.organization ||
     store.getState().auth.me?.organization?.slug ||

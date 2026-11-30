@@ -33,6 +33,9 @@ export function AppBottomSheet<T>({ ref, ...props }: AppBottomSheetProps<T>) {
       backdropComponent={renderBackdrop}
       backgroundStyle={{ backgroundColor: theme.background, borderRadius: SHEET_RADIUS }}
       handleIndicatorStyle={[styles.handle, { backgroundColor: theme.border }]}
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustPan"
       {...props}
     />
   );

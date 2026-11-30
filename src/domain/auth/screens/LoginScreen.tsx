@@ -2,7 +2,7 @@ import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,7 +12,9 @@ import { ThemedView } from '@/components/ThemedView';
 import { Button } from '@/components/ui/Button';
 import { FormTextField } from '@/components/ui/FormTextField';
 import { PasswordVisibilityToggle } from '@/components/ui/PasswordVisibilityToggle';
+import { activeEnv, EnvConfig, SWITCHABLE_ENVS } from '@/config/EnvConfig';
 import { Radius, Shadows, Spacing } from '@/constants/Theme';
+import { EnvironmentSheet } from '@/domain/auth/components/EnvironmentSheet';
 import {
   ForgotPasswordSheet,
   type ForgotPasswordSheetData,
@@ -23,6 +25,8 @@ import { useAppSelector } from '@/store/hooks';
 import { APP_VERSION } from '@/utils/appVersion';
 
 const FORM_MAX_WIDTH = 420;
+const ENV_SWITCH_TAPS = 7;
+const ENV_SWITCH_TAP_WINDOW_MS = 1500;
 
 export default function LoginScreen() {
   const theme = useTheme();
@@ -33,6 +37,20 @@ export default function LoginScreen() {
   const { control, focusEmail, focusPassword, getEmail, submit, isSubmitting, serverError } =
     useLoginForm();
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const environmentSheet = useRef<BottomSheetModal>(null);
+  const logoTaps = useRef({ count: 0, last: 0 });
+  const env = activeEnv(useAppSelector((state) => state.preferences.apiEnv));
+
+  const onLogoPress = () => {
+    if (!EnvConfig.canSwitchEnv) return;
+    const now = Date.now();
+    const taps = logoTaps.current;
+    taps.count = now - taps.last < ENV_SWITCH_TAP_WINDOW_MS ? taps.count + 1 : 1;
+    taps.last = now;
+    if (taps.count < ENV_SWITCH_TAPS) return;
+    taps.count = 0;
+    environmentSheet.current?.present();
+  };
 
   return (
     <ThemedView type="backgroundScreen" style={styles.container}>
@@ -43,9 +61,9 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled">
           <ThemedView style={[styles.card, { borderColor: theme.border }]}>
-            <View style={styles.logo}>
+            <Pressable style={styles.logo} onPress={onLogoPress}>
               <BrandLogo />
-            </View>
+            </Pressable>
 
             <View style={styles.header}>
               <ThemedText accessibilityRole="header" style={styles.title}>
@@ -142,9 +160,11 @@ export default function LoginScreen() {
         </KeyboardAwareScrollView>
         <ThemedText themeColor="textSecondary" style={styles.version}>
           Version {APP_VERSION}
+          {env === 'prod' ? '' : ` · ${SWITCHABLE_ENVS[env].label}`}
         </ThemedText>
       </SafeAreaView>
       <ForgotPasswordSheet ref={forgotPasswordSheet} />
+      {EnvConfig.canSwitchEnv ? <EnvironmentSheet ref={environmentSheet} /> : null}
     </ThemedView>
   );
 }

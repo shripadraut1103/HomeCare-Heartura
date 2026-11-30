@@ -34,11 +34,7 @@ type IncidentReportSheetProps = {
 
 export function IncidentReportSheet({ ref, saveLabel, onSave }: IncidentReportSheetProps) {
   return (
-    <AppBottomSheet
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet ref={ref}>
       <IncidentContent saveLabel={saveLabel} onSave={onSave} />
     </AppBottomSheet>
   );

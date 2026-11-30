@@ -14,11 +14,7 @@ import { useTheme } from '@/hooks/useTheme';
 
 export function ChangePasswordSheet({ ref }: { ref: Ref<BottomSheetModal> }) {
   return (
-    <AppBottomSheet
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet ref={ref}>
       {/* Mounted fresh on every `present`, so the fields always start empty. */}
       {() => <ChangePasswordContent />}
     </AppBottomSheet>

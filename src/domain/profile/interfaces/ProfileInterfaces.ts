@@ -1,3 +1,5 @@
+import type { SwitchableEnv } from '@/config/EnvConfig';
+
 export type ProviderStatus = 'active' | 'inactive';
 
 export interface ProfileContact {
@@ -87,6 +89,7 @@ export interface PreferencesState {
   appearance: AppearancePreference;
   biometricUnlock: boolean;
   organization: string;
+  apiEnv: SwitchableEnv | null;
 }
 
 export interface BlockedDay {

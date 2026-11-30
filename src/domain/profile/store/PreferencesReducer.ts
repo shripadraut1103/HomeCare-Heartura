@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+import type { SwitchableEnv } from '@/config/EnvConfig';
 import type {
   AppearancePreference,
   PreferencesState,
@@ -10,6 +11,7 @@ const initialState: PreferencesState = {
   appearance: 'system',
   biometricUnlock: true,
   organization: '',
+  apiEnv: null,
 };
 
 const PreferencesReducer = createSlice({
@@ -25,8 +27,12 @@ const PreferencesReducer = createSlice({
     setOrganization: (state, action: PayloadAction<string>) => {
       state.organization = action.payload;
     },
+    setApiEnv: (state, action: PayloadAction<SwitchableEnv>) => {
+      state.apiEnv = action.payload;
+    },
   },
 });
 
 export default PreferencesReducer.reducer;
-export const { setAppearance, setBiometricUnlock, setOrganization } = PreferencesReducer.actions;
+export const { setAppearance, setBiometricUnlock, setOrganization, setApiEnv } =
+  PreferencesReducer.actions;

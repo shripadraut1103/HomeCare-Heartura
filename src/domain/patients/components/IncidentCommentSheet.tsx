@@ -28,11 +28,7 @@ type IncidentCommentSheetProps = {
 
 export function IncidentCommentSheet({ ref, onSave }: IncidentCommentSheetProps) {
   return (
-    <AppBottomSheet<IncidentCommentSheetData>
-      ref={ref}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+    <AppBottomSheet<IncidentCommentSheetData> ref={ref}>
       {({ data }) => (data ? <CommentContent incident={data.incident} onSave={onSave} /> : null)}
     </AppBottomSheet>
   );

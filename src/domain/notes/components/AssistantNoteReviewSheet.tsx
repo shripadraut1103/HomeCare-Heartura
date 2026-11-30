@@ -42,10 +42,7 @@ export function AssistantNoteReviewSheet({
     <AppBottomSheet<AssistantNoteReviewSheetData>
       ref={ref}
       snapPoints={SNAP_POINTS}
-      enableDynamicSizing={false}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize">
+      enableDynamicSizing={false}>
       {({ data }) => (data ? <ReviewContent {...data} /> : null)}
     </AppBottomSheet>
   );
