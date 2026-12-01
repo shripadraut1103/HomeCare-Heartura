@@ -2,12 +2,12 @@ import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import Pdf from 'react-native-pdf';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { Button } from '@/components/ui/Button';
+import { PdfView } from '@/components/ui/PdfView';
 import { Pill } from '@/components/ui/Pill';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Spacing } from '@/constants/Theme';
@@ -106,12 +106,11 @@ export default function IspScreen() {
               </ThemedText>
             </View>
           ) : file.data ? (
-            <Pdf
+            <PdfView
               key={selected.id}
-              source={{ uri: file.data, cache: false }}
-              trustAllCerts={false}
+              uri={file.data}
               style={[styles.pdf, { backgroundColor: theme.surfaceMuted }]}
-              renderActivityIndicator={() => <ActivityIndicator color={theme.primary} />}
+              renderLoading={() => <ActivityIndicator color={theme.primary} />}
               onError={() => setPdfError(true)}
             />
           ) : null}
