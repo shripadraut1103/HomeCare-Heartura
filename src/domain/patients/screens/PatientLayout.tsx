@@ -1,7 +1,5 @@
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Spacing } from '@/constants/Theme';
-import { IspSheet, type IspSheetData } from '@/domain/patients/components/IspSheet';
+import { openIsp } from '@/domain/patients/openIsp';
 import { usePatient, usePatientLoader } from '@/domain/patients/hooks/usePatients';
 import { ageFrom, PATIENT_STATUS } from '@/domain/patients/patientList';
 import { useTheme } from '@/hooks/useTheme';
@@ -27,7 +25,6 @@ export default function PatientLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const patient = usePatient(id);
   const { error, retry } = usePatientLoader(id);
-  const ispSheet = useRef<BottomSheetModal<IspSheetData>>(null);
 
   if (!patient) {
     return (
@@ -85,9 +82,7 @@ export default function PatientLayout() {
             size="small"
             accessibilityLabel="Individual service plan"
             color="primary"
-            onPress={() =>
-              ispSheet.current?.present({ patientId: patient.id, patientName: patient.name })
-            }
+            onPress={() => openIsp(patient.id, patient.name)}
             icon={
               <Icon name={{ ios: 'doc', android: 'description' }} size={18} color={theme.primary} />
             }
@@ -133,7 +128,6 @@ export default function PatientLayout() {
           </TabList>
         </Tabs>
       </SafeAreaView>
-      <IspSheet ref={ispSheet} />
     </ThemedView>
   );
 }

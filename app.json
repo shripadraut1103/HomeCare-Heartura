@@ -3,7 +3,7 @@
     "name": "Heartura",
     "slug": "heartura",
     "owner": "heartura-technologies-llc",
-    "version": "1.0.3",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "homecare",
@@ -74,7 +74,9 @@
       ],
       "expo-secure-store",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@config-plugins/react-native-pdf",
+      "@config-plugins/react-native-blob-util"
     ],
     "experiments": {
       "typedRoutes": true,

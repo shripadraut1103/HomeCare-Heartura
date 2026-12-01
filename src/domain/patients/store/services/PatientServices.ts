@@ -9,6 +9,7 @@ import type {
   ApiCoverageOptions,
   ApiDiagnosis,
   ApiDiagnosisCreate,
+  ApiDocumentCategory,
   ApiDocumentUpload,
   ApiHistoryCreate,
   ApiHistoryEntry,
@@ -141,9 +142,14 @@ class PatientService {
     return callApi(() => get<ApiCoverageOptions>(PATIENT_ENDPOINTS.coverageOptions));
   }
 
-  async getDocuments(id: string): Promise<ServiceResult<ApiPage<ApiPatientDocument>>> {
+  async getDocuments(
+    id: string,
+    filters?: { category?: ApiDocumentCategory }
+  ): Promise<ServiceResult<ApiPage<ApiPatientDocument>>> {
     return callApi(() =>
-      get<ApiPage<ApiPatientDocument>>(PATIENT_ENDPOINTS.documents(id), firstPage)
+      get<ApiPage<ApiPatientDocument>>(PATIENT_ENDPOINTS.documents(id), {
+        params: { ...firstPage.params, ...filters },
+      })
     );
   }
 

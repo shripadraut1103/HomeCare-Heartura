@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { Pill } from '@/components/ui/Pill';
 import type { ThemeColor } from '@/constants/Theme';
-import { PatientCardShell } from '@/domain/patients/components/PatientCardShell';
-import { DetailGrid, ExpandableRow } from '@/domain/patients/components/ExpandableRow';
 import { EMPTY_VALUE } from '@/domain/patients/components/ChartListParts';
+import { DetailGrid, ExpandableRow } from '@/domain/patients/components/ExpandableRow';
+import { PatientCardShell } from '@/domain/patients/components/PatientCardShell';
 import type { PatientService } from '@/domain/patients/interfaces/PatientInterfaces';
 
 type StatusStyle = { label: string; color: ThemeColor; background: ThemeColor };
@@ -73,7 +73,6 @@ export function PatientServices({ services }: { services: readonly PatientServic
                 { label: 'Plan dates', value: dates(service) },
                 { label: 'Payer', value: service.payer || EMPTY_VALUE },
                 { label: 'Units', value: unitsText(service) },
-                { label: 'Team', value: service.team.join(', ') || EMPTY_VALUE },
               ]}
             />
           </ExpandableRow>

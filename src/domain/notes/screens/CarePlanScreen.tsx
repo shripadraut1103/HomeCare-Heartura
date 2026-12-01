@@ -29,7 +29,7 @@ import { useNoteTemplates, usePendingNote } from '@/domain/notes/hooks/useNotes'
 import type { PreviousNote } from '@/domain/notes/interfaces/NoteInterfaces';
 import { withComponents } from '@/domain/notes/noteComponents';
 import { carePlanPrefill, INTAKE_STEP, INTAKE_STEPS } from '@/domain/notes/noteRules';
-import { IspSheet, type IspSheetData } from '@/domain/patients/components/IspSheet';
+import { openIsp } from '@/domain/patients/openIsp';
 import { useTheme } from '@/hooks/useTheme';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
@@ -49,7 +49,6 @@ export default function CarePlanScreen() {
   const sections = withComponents(baseSections, components, addedIds);
   const form = useNoteForm(sections, note ? carePlanPrefill(note) : undefined);
   useUnsavedChangesGuard(form.isDirty, 'What you’ve entered in this care plan will be lost.');
-  const ispSheet = useRef<BottomSheetModal<IspSheetData>>(null);
   const copySheet = useRef<BottomSheetModal<CopyFromPreviousSheetData>>(null);
   const componentSheet = useRef<BottomSheetModal<AddComponentSheetData>>(null);
 
@@ -140,12 +139,7 @@ export default function CarePlanScreen() {
               variant="secondary"
               size="small"
               accessibilityLabel="Individual service plan"
-              onPress={() =>
-                ispSheet.current?.present({
-                  patientId: note.patientId,
-                  patientName: note.patientName,
-                })
-              }
+              onPress={() => openIsp(note.patientId, note.patientName)}
               icon={
                 <Icon
                   name={{ ios: 'doc', android: 'description' }}
@@ -160,7 +154,6 @@ export default function CarePlanScreen() {
       }
       overlay={
         <>
-          <IspSheet ref={ispSheet} />
           <CopyFromPreviousSheet ref={copySheet} onPick={copyFrom} />
           <AddComponentSheet ref={componentSheet} sections={sections} onAdd={addComponents} />
         </>

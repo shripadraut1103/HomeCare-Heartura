@@ -1,17 +1,5 @@
 import type { Visit } from '@/domain/visits/interfaces/VisitInterfaces';
 
-export interface IndividualServicePlan {
-  patientId: string;
-  planStart: string;
-  planEnd: string;
-  signedOn: string;
-  services: string;
-  fileName: string;
-  outcomes: readonly string[];
-  risks: readonly string[];
-  older: readonly { label: string; signedOn: string }[];
-}
-
 export type PatientStatus =
   'active' | 'suspended' | 'inactive' | 'prospect' | 'request' | 'denied' | 'discharged';
 

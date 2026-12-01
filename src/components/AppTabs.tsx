@@ -47,7 +47,7 @@ export default function AppTabs() {
         </TabTrigger>
         <TabTrigger name="communications" href="/communications" asChild>
           <TabBarButton
-            label="Communications"
+            label="Comms"
             icon={{ ios: 'bubble.left', android: 'chat_bubble' }}
             badgeCount={unreadMessages}
           />

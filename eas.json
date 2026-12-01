@@ -11,15 +11,11 @@
     "preview": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk",
-        "autoIncrement": "version"
+        "buildType": "apk"
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "dev",
         "EXPO_PUBLIC_API_URL": "https://d30s9lo6ha6axd.cloudfront.net"
-      },
-      "ios": {
-        "autoIncrement": "version"
       }
     },
     "qa": {

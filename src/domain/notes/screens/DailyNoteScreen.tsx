@@ -52,7 +52,7 @@ import type {
 } from '@/domain/notes/interfaces/NoteInterfaces';
 import { withComponents } from '@/domain/notes/noteComponents';
 import { INTAKE_STEP, INTAKE_STEPS } from '@/domain/notes/noteRules';
-import { IspSheet, type IspSheetData } from '@/domain/patients/components/IspSheet';
+import { openIsp } from '@/domain/patients/openIsp';
 import { usePatient } from '@/domain/patients/hooks/usePatients';
 import { useIncidentActions, type IncidentDraft } from '@/domain/patients/hooks/useIncidents';
 import { useTheme } from '@/hooks/useTheme';
@@ -103,7 +103,6 @@ export default function DailyNoteScreen() {
     form.isDirty || signature !== null || incidents.length > 0,
     'What you’ve entered in this daily note will be lost.'
   );
-  const ispSheet = useRef<BottomSheetModal<IspSheetData>>(null);
   const signatureSheet = useRef<BottomSheetModal<CaregiverSignatureSheetData>>(null);
   const componentSheet = useRef<BottomSheetModal<AddComponentSheetData>>(null);
   const incidentSheet = useRef<BottomSheetModal>(null);
@@ -224,12 +223,7 @@ export default function DailyNoteScreen() {
               variant="secondary"
               size="small"
               accessibilityLabel="Individual service plan"
-              onPress={() =>
-                ispSheet.current?.present({
-                  patientId: note.patientId,
-                  patientName: note.patientName,
-                })
-              }
+              onPress={() => openIsp(note.patientId, note.patientName)}
               icon={
                 <Icon
                   name={{ ios: 'doc', android: 'description' }}
@@ -244,7 +238,6 @@ export default function DailyNoteScreen() {
       }
       overlay={
         <>
-          <IspSheet ref={ispSheet} />
           <CaregiverSignatureSheet ref={signatureSheet} onSave={saveSignature} />
           <AddComponentSheet
             ref={componentSheet}

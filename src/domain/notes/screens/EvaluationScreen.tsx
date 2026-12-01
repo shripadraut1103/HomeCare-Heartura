@@ -24,7 +24,7 @@ import { useNoteForm } from '@/domain/notes/hooks/useNoteForm';
 import { useNoteTemplates, usePendingNote } from '@/domain/notes/hooks/useNotes';
 import type { PreviousNote } from '@/domain/notes/interfaces/NoteInterfaces';
 import { INTAKE_STEP, INTAKE_STEPS } from '@/domain/notes/noteRules';
-import { IspSheet, type IspSheetData } from '@/domain/patients/components/IspSheet';
+import { openIsp } from '@/domain/patients/openIsp';
 import { useTheme } from '@/hooks/useTheme';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
@@ -45,7 +45,6 @@ export default function EvaluationScreen() {
     form.isDirty,
     'What you’ve entered in this evaluation will be lost.'
   );
-  const ispSheet = useRef<BottomSheetModal<IspSheetData>>(null);
   const copySheet = useRef<BottomSheetModal<CopyFromPreviousSheetData>>(null);
 
   const draft = note?.draft;
@@ -111,12 +110,7 @@ export default function EvaluationScreen() {
               variant="secondary"
               size="small"
               accessibilityLabel="Individual service plan"
-              onPress={() =>
-                ispSheet.current?.present({
-                  patientId: note.patientId,
-                  patientName: note.patientName,
-                })
-              }
+              onPress={() => openIsp(note.patientId, note.patientName)}
               icon={
                 <Icon
                   name={{ ios: 'doc', android: 'description' }}
@@ -131,7 +125,6 @@ export default function EvaluationScreen() {
       }
       overlay={
         <>
-          <IspSheet ref={ispSheet} />
           <CopyFromPreviousSheet ref={copySheet} onPick={copyFrom} />
         </>
       }
