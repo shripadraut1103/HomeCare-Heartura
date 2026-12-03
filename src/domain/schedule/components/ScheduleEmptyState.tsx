@@ -11,23 +11,32 @@ type ScheduleEmptyStateProps = {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  emptyTitle?: string;
+  emptyMessage?: string;
 };
 
-export function ScheduleEmptyState({ filtered, loading, error, onRetry }: ScheduleEmptyStateProps) {
+export function ScheduleEmptyState({
+  filtered,
+  loading,
+  error,
+  onRetry,
+  emptyTitle = 'Nothing scheduled',
+  emptyMessage = 'Tap + to schedule an appointment.',
+}: ScheduleEmptyStateProps) {
   const title = error
     ? 'Couldn’t load visits'
     : loading
       ? 'Loading visits…'
       : filtered
         ? 'No matching visits'
-        : 'Nothing scheduled';
+        : emptyTitle;
   const message = error
     ? error
     : loading
       ? 'Fetching the schedule for these weeks.'
       : filtered
         ? 'Try another patient or status in the filter.'
-        : 'Tap + to schedule an appointment.';
+        : emptyMessage;
 
   return (
     <Animated.View accessible entering={FadeIn.duration(180)} style={styles.container}>

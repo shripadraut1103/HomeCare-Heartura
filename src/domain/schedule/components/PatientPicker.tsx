@@ -93,7 +93,7 @@ export function PatientPicker({ selected, onSelect, onClear, loading, error }: P
               onChangeText={setQuery}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder="Search patient by name, MRN or DOB"
+              placeholder="Search patient by name or DOB"
               placeholderTextColor={theme.textSecondary}
               autoCorrect={false}
               returnKeyType="search"
@@ -115,7 +115,7 @@ export function PatientPicker({ selected, onSelect, onClear, loading, error }: P
                   {searching
                     ? 'Searching…'
                     : query.trim()
-                      ? `No patients match “${query.trim()}”.`
+                      ? `No patient matches “${query.trim()}”`
                       : 'No patients to book.'}
                 </ThemedText>
               ) : (

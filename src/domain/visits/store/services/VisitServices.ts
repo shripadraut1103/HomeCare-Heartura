@@ -1,5 +1,5 @@
 import { callApi } from '@/config/ApiError';
-import { get, patch, post } from '@/config/AxiosConfig';
+import { del, get, patch, post } from '@/config/AxiosConfig';
 import type {
   ApiAppointmentCreate,
   ApiAppointmentReschedule,
@@ -10,8 +10,13 @@ import type {
   ApiPage,
   ApiPatientOption,
   ApiSchedulingReference,
+  ApiUnitsSummary,
 } from '@/domain/schedule/interfaces/BookingApi';
-import type { ApiAppointment } from '@/domain/visits/interfaces/AppointmentApi';
+import type {
+  ApiAppointment,
+  ApiProviderSummary,
+  ApiVisitHistoryEntry,
+} from '@/domain/visits/interfaces/AppointmentApi';
 import type { ServiceResult } from '@/types/ServiceInterfaces';
 
 export const VISIT_ENDPOINTS = {
@@ -19,6 +24,9 @@ export const VISIT_ENDPOINTS = {
   appointment: (id: string) => `/api/scheduling/appointments/${id}/`,
   status: (id: string) => `/api/scheduling/appointments/${id}/status/`,
   reschedule: (id: string) => `/api/scheduling/appointments/${id}/reschedule/`,
+  history: (id: string) => `/api/scheduling/appointments/${id}/history/`,
+  units: (id: string) => `/api/scheduling/appointments/${id}/units/`,
+  providers: '/api/scheduling/appointments/providers/',
   check: '/api/scheduling/appointments/check/',
   reference: '/api/scheduling/appointments/reference/',
   patients: '/api/scheduling/patients/',
@@ -95,6 +103,32 @@ class VisitService {
     body: ApiAppointmentUpdate
   ): Promise<ServiceResult<ApiAppointment>> {
     return callApi(() => patch<ApiAppointment>(VISIT_ENDPOINTS.appointment(id), body));
+  }
+
+  async deleteAppointment(id: string, version: number): Promise<ServiceResult<null>> {
+    return callApi(async () => {
+      await del(VISIT_ENDPOINTS.appointment(id), { params: { version } });
+      return null;
+    });
+  }
+
+  async getHistory(id: string): Promise<ServiceResult<ApiVisitHistoryEntry[]>> {
+    return callApi(() => get<ApiVisitHistoryEntry[]>(VISIT_ENDPOINTS.history(id)));
+  }
+
+  async getUnits(id: string): Promise<ServiceResult<ApiUnitsSummary>> {
+    return callApi(() => get<ApiUnitsSummary>(VISIT_ENDPOINTS.units(id)));
+  }
+
+  async getServiceProviders(service: string): Promise<ServiceResult<ApiProviderSummary[]>> {
+    return callApi(
+      async () =>
+        (
+          await get<{ providers: ApiProviderSummary[] }>(VISIT_ENDPOINTS.providers, {
+            params: { service },
+          })
+        ).providers
+    );
   }
 
   async rescheduleAppointment(

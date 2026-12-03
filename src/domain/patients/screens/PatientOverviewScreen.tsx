@@ -23,7 +23,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
 import { useAppDispatch } from '@/store/hooks';
 import { haptics } from '@/utils/haptics';
-import { callPhone, openDirections } from '@/utils/linking';
+import { callPhone, openInMaps } from '@/utils/linking';
 
 export default function PatientOverviewScreen() {
   const theme = useTheme();
@@ -93,8 +93,8 @@ export default function PatientOverviewScreen() {
                 labelIcon={{ ios: 'mappin.circle', android: 'location_on' }}>
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={`Directions to ${patient.address}`}
-                  onPress={() => void openDirections(patient.address)}>
+                  accessibilityLabel={`Open ${patient.address} in Maps`}
+                  onPress={() => void openInMaps(patient.address)}>
                   <ThemedText themeColor="primary" style={[styles.strong, styles.right]}>
                     {patient.address}
                   </ThemedText>

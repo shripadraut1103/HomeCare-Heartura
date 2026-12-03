@@ -1,8 +1,9 @@
 import { addDays, startOfMonth, startOfWeek } from '@/domain/schedule/calendar';
+import type { ApiUnitsSummary } from '@/domain/schedule/interfaces/BookingApi';
 import type { ApiAppointment } from '@/domain/visits/interfaces/AppointmentApi';
 import type { Visit, VisitStatus } from '@/domain/visits/interfaces/VisitInterfaces';
 import type { ApiVisitStatusChange } from '@/domain/visits/store/services/VisitServices';
-import { toIsoDate } from '@/utils/dateFormat';
+import { formatMonthDay, parseIsoDate, toIsoDate } from '@/utils/dateFormat';
 
 const STATUSES: Record<string, VisitStatus> = {
   scheduled: 'scheduled',
@@ -19,6 +20,14 @@ const API_STATUS: Partial<Record<VisitStatus, ApiVisitStatusChange['status']>> =
   noShow: 'no_show',
 };
 
+function visitStatus(appointment: ApiAppointment): VisitStatus {
+  const status = STATUSES[appointment.status] ?? 'scheduled';
+  if (status !== 'scheduled') return status;
+  if (appointment.next_step?.action === 'continue') return 'inProgress';
+  if (appointment.next_step?.action === 'view') return 'completed';
+  return status;
+}
+
 export const toApiVisitStatus = (status: VisitStatus) => API_STATUS[status];
 
 export function toStartsAt(date: string, time: string) {
@@ -28,7 +37,8 @@ export function toStartsAt(date: string, time: string) {
 }
 
 export function toVisit(appointment: ApiAppointment): Visit {
-  const { patient, provider, authorization } = appointment;
+  const { patient, provider, authorization, next_step: next, note_status: notes } = appointment;
+  const payer = [appointment.payer_label, appointment.insurer].filter(Boolean).join(' · ');
   return {
     id: appointment.id,
     version: appointment.version,
@@ -37,7 +47,7 @@ export function toVisit(appointment: ApiAppointment): Visit {
     patientTag: patient.mrn,
     startsAt: toStartsAt(appointment.date, appointment.start_time),
     durationMinutes: appointment.duration_min,
-    status: STATUSES[appointment.status] ?? 'scheduled',
+    status: visitStatus(appointment),
     visitType: appointment.visit_type_label,
     discipline: provider.discipline_label,
     summary: [appointment.service_label, appointment.visit_type_label, appointment.payer_label]
@@ -49,9 +59,7 @@ export function toVisit(appointment: ApiAppointment): Visit {
       .join(' · '),
     address: appointment.address?.line ?? patient.address,
     phone: patient.phone,
-    payer: authorization
-      ? `${appointment.payer_label} · PA ${authorization.pa_number}`
-      : appointment.payer_label,
+    payer: authorization ? `${payer} · PA ${authorization.pa_number}` : payer,
     units: {
       summary: `${appointment.units} units (${appointment.duration_min} min)`,
       detail: authorization?.units_per_week
@@ -71,6 +79,10 @@ export function toVisit(appointment: ApiAppointment): Visit {
       notes: appointment.notes,
       rescheduledTo: appointment.rescheduled_to,
     },
+    nextStep: next
+      ? { label: next.label, noteType: next.note_type, assessmentId: next.assessment }
+      : undefined,
+    hasSignedNote: notes ? Object.values(notes).includes('signed') : false,
   };
 }
 
@@ -89,3 +101,21 @@ export const weekRange = (day: Date) => {
 
 export const isWithinApiLimit = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 <= MAX_RANGE_DAYS;
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+export function unitsLines(units: ApiUnitsSummary): string[] {
+  const lines = [
+    units.week_allowed !== null
+      ? `This week: ${units.week_used} of ${units.week_allowed} used`
+      : `This week: ${plural(units.week_used, 'unit')} used`,
+  ];
+  if (units.remaining !== null) lines.push(`${plural(units.remaining, 'unit')} left`);
+  if (units.makeup) {
+    const until = units.makeup_until
+      ? ` until ${formatMonthDay(parseIsoDate(units.makeup_until))}`
+      : '';
+    lines.push(`${plural(units.makeup, 'makeup unit')}${until}`);
+  }
+  return lines;
+}

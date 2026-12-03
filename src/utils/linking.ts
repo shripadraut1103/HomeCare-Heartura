@@ -20,3 +20,15 @@ export async function openDirections(address: string) {
     );
   }
 }
+
+export async function openInMaps(address: string) {
+  const query = encodeURIComponent(address);
+  const native = Platform.OS === 'ios' ? `comgooglemaps://?q=${query}` : `geo:0,0?q=${query}`;
+  try {
+    await Linking.openURL(native);
+  } catch {
+    await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(
+      () => {}
+    );
+  }
+}

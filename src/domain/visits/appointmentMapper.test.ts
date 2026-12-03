@@ -2,6 +2,7 @@ import {
   isWithinApiLimit,
   monthRange,
   toStartsAt,
+  unitsLines,
   toVisit,
 } from '@/domain/visits/appointmentMapper';
 import type { ApiAppointment } from '@/domain/visits/interfaces/AppointmentApi';
@@ -44,6 +45,7 @@ const appointment: ApiAppointment = {
   evv_required: true,
   payer: 'medicaid',
   payer_label: 'NJ Medicaid',
+  insurer: '',
   status: 'no_show',
   status_label: 'No-show',
   status_note: '',
@@ -63,6 +65,14 @@ const appointment: ApiAppointment = {
   conflict_overridden: false,
   conflict_reason: '',
   created_by_name: 'Helena Ruiz',
+  next_step: {
+    note_type: 'evaluation',
+    action: 'start',
+    label: 'Start evaluation',
+    assessment: null,
+  },
+  note_status: { evaluation: null, care_plan: null, daily_note: null },
+  is_first_visit: true,
   version: 3,
   created_at: '2026-11-01T10:00:00Z',
   updated_at: '2026-11-01T10:00:00Z',
@@ -104,6 +114,63 @@ describe('appointmentMapper', () => {
       notes: '',
       rescheduledTo: null,
     });
+  });
+
+  it('reads the next note step, the insurer and whether a note is signed', () => {
+    const visit = toVisit({
+      ...appointment,
+      insurer: 'Horizon NJ Health',
+      note_status: { evaluation: 'signed', care_plan: 'draft', daily_note: null },
+      next_step: {
+        note_type: 'care_plan',
+        action: 'continue',
+        label: 'Continue care plan',
+        assessment: 'n2',
+      },
+    });
+    expect(visit.payer).toBe('NJ Medicaid · Horizon NJ Health · PA 26041988');
+    expect(visit.hasSignedNote).toBe(true);
+    expect(visit.nextStep).toEqual({
+      label: 'Continue care plan',
+      noteType: 'care_plan',
+      assessmentId: 'n2',
+    });
+    expect(toVisit({ ...appointment, next_step: null }).hasSignedNote).toBe(false);
+  });
+
+  it('shows a scheduled visit with a draft note as in visit, and a finished one as completed', () => {
+    const step = (action: 'start' | 'continue' | 'view') => ({
+      ...appointment,
+      status: 'scheduled',
+      next_step: { note_type: 'daily_note' as const, action, label: '', assessment: null },
+    });
+    expect(toVisit(step('start')).status).toBe('scheduled');
+    expect(toVisit(step('continue')).status).toBe('inProgress');
+    expect(toVisit(step('view')).status).toBe('completed');
+    expect(toVisit({ ...step('continue'), status: 'cancelled' }).status).toBe('cancelled');
+  });
+
+  it('describes the week’s units, what is left and the makeup bucket', () => {
+    const units = {
+      unit_type: '15 min',
+      visit: 4,
+      week_start: '2026-11-16',
+      week_allowed: 8,
+      week_used: 6,
+      makeup: 2,
+      makeup_until: '2026-11-30',
+      remaining: 40,
+      total_allowed: 52,
+      total_used: 12,
+    };
+    expect(unitsLines(units)).toEqual([
+      'This week: 6 of 8 used',
+      '40 units left',
+      '2 makeup units until 11/30',
+    ]);
+    expect(unitsLines({ ...units, week_allowed: null, remaining: null, makeup: 0 })).toEqual([
+      'This week: 6 units used',
+    ]);
   });
 
   it('falls back to the patient’s address and keeps unknown statuses scheduled', () => {

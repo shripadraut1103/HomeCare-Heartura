@@ -11,6 +11,7 @@ import type {
   ApiServicePlanAuthorization,
   ApiVisitType,
 } from '@/domain/schedule/interfaces/BookingApi';
+import type { ApiProviderSummary } from '@/domain/visits/interfaces/AppointmentApi';
 import type { VisitBooking } from '@/domain/visits/interfaces/VisitInterfaces';
 import type { ServiceError } from '@/types/ServiceInterfaces';
 import {
@@ -63,27 +64,21 @@ export function serviceOptions(
   return unique(codes).map((code) => ({ value: code, label: labels.get(code) ?? code }));
 }
 
-function sameDiscipline(reference: ApiSchedulingReference, serviceCode: string) {
-  const label = reference.services.find((service) => service.value === serviceCode)?.label ?? '';
-  const words = label.toLowerCase().split(/[^a-z]+/);
-  return reference.providers.filter(
-    (provider) =>
-      words.includes(provider.discipline.toLowerCase()) ||
-      label.toLowerCase() === provider.discipline_label.toLowerCase()
-  );
-}
-
 export function providerOptions(
   reference: ApiSchedulingReference,
   plan: ApiBookablePatient | null,
-  serviceCode: string | null
+  serviceCode: string | null,
+  serviceProviders: readonly ApiProviderSummary[] | null = null
 ): Option[] {
   const planned =
     plan?.service_plans.find((service) => service.service_code === serviceCode)?.provider_ids ?? [];
+  const known = new Map(
+    [...reference.providers, ...(serviceProviders ?? [])].map((provider) => [provider.id, provider])
+  );
   const matching = planned.length
-    ? reference.providers.filter((provider) => planned.includes(provider.id))
-    : serviceCode
-      ? sameDiscipline(reference, serviceCode)
+    ? planned.flatMap((id) => known.get(id) ?? [])
+    : serviceCode && serviceProviders
+      ? [...serviceProviders]
       : [];
   const providers = matching.length ? matching : reference.providers;
   return providers.map((provider) => ({

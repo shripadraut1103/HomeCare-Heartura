@@ -11,7 +11,7 @@ type StatusStyle = {
 export const VISIT_STATUS: Record<VisitStatus, StatusStyle> = {
   scheduled: { label: 'Scheduled', color: 'primary', background: 'primaryMuted', dot: 'primary' },
   inProgress: {
-    label: 'In progress',
+    label: 'In visit',
     color: 'toneBlueFg',
     background: 'toneBlueBg',
     dot: 'toneBlueFg',

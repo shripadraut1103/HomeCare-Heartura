@@ -26,6 +26,7 @@ import {
   useBookingCheck,
   useBookingPlan,
   useSchedulingReference,
+  useServiceProviders,
 } from '@/domain/schedule/hooks/useBooking';
 import type {
   ApiConflict,
@@ -40,6 +41,7 @@ import {
   type AppointmentFormValues,
 } from '@/domain/schedule/schemas/appointmentSchema';
 import { useAllVisits, useVisit, visitsOn } from '@/domain/visits/hooks/useVisits';
+import type { ApiAppointment } from '@/domain/visits/interfaces/AppointmentApi';
 import type { Visit } from '@/domain/visits/interfaces/VisitInterfaces';
 import {
   createAppointmentsAction,
@@ -67,6 +69,7 @@ type AppointmentFormOptions = {
   visitId?: string;
   startNow?: boolean;
   duration?: number;
+  onCreated?: (appointments: ApiAppointment[]) => void;
 };
 
 type Form = UseFormReturn<AppointmentFormValues>;
@@ -136,6 +139,7 @@ export function useAppointmentForm({
   visitId,
   startNow = false,
   duration: defaultDuration,
+  onCreated,
 }: AppointmentFormOptions = {}) {
   const dispatch = useAppDispatch();
   const scheduling = useSchedulingReference();
@@ -148,11 +152,12 @@ export function useAppointmentForm({
   const firstDate = initialDate && initialDate >= today ? startOfDay(initialDate) : today;
 
   const form = useForm<AppointmentFormValues>({
+    mode: 'onTouched',
     resolver: zodResolver(appointmentSchemaFor(editing?.durationMinutes)),
     defaultValues: initialValues(firstDate, initialPatientId, editing, startNow, defaultDuration),
   });
   const values = useWatch({ control: form.control }) as AppointmentFormValues;
-  const { leave } = useUnsavedChangesGuard(
+  const { leave, release } = useUnsavedChangesGuard(
     form.formState.isDirty,
     editing
       ? 'Your changes to this appointment haven’t been saved.'
@@ -162,8 +167,10 @@ export function useAppointmentForm({
   const [saving, setSaving] = useState(false);
   const [rejected, setRejected] = useState<{ key: string; conflicts: ApiConflict[] } | null>(null);
   const prefilledFor = useRef<string | null>(editing?.patientId ?? null);
+  const pickProviderFor = useRef<string | null>(null);
 
   const { plan, loading: planLoading, error: planError } = useBookingPlan(values.patientId);
+  const { providers: serviceProviders } = useServiceProviders(values.service);
 
   useEffect(() => {
     if (visitId) void dispatch(fetchVisitAction({ visitId }));
@@ -188,9 +195,24 @@ export function useAppointmentForm({
     : picked?.id === values.patientId
       ? picked
       : undefined;
+  useEffect(() => {
+    const service = pickProviderFor.current;
+    if (!reference || !service || service !== values.service || !serviceProviders) return;
+    pickProviderFor.current = null;
+    const next = providerOptions(reference, plan, service, serviceProviders);
+    if (!next.some((option) => option.value === form.getValues('provider'))) {
+      form.setValue('provider', next.length === 1 ? next[0].value : null, {
+        shouldDirty: true,
+        shouldValidate: form.formState.isSubmitted,
+      });
+    }
+  }, [form, plan, reference, serviceProviders, values.service]);
+
   const isoDate = toIsoDate(values.date);
   const services = reference ? serviceOptions(reference, plan) : [];
-  const providers = reference ? providerOptions(reference, plan, values.service) : [];
+  const providers = reference
+    ? providerOptions(reference, plan, values.service, serviceProviders)
+    : [];
   const payers = reference ? payerOptions(reference, plan, values.service, isoDate) : [];
   if (editing?.booking && !payers.some((option) => option.value === editing.booking?.payer)) {
     payers.push({ value: editing.booking.payer as ApiPayer, label: editing.payer });
@@ -301,11 +323,7 @@ export function useAppointmentForm({
 
   const changeService = (service: string) => {
     set('service', service);
-    if (!reference) return;
-    const next = providerOptions(reference, plan, service);
-    if (!next.some((option) => option.value === form.getValues('provider'))) {
-      set('provider', next.length === 1 ? next[0].value : null);
-    }
+    pickProviderFor.current = service;
     keepValidPayer(service, form.getValues('date'));
   };
 
@@ -417,6 +435,12 @@ export function useAppointmentForm({
     const payload = createAppointmentsAction.fulfilled.match(result) ? result.payload : null;
     if (!payload || 'error' in payload) return fail(payload);
     const count = payload.data.length;
+    if (onCreated) {
+      haptics.success();
+      release();
+      onCreated(payload.data);
+      return;
+    }
     finish(
       count > 1
         ? `Scheduled ${count} appointments for ${patient.name}`
@@ -455,7 +479,8 @@ export function useAppointmentForm({
     markedDays,
     isPast: (day: Date) => day < today && !isSameDay(day, today),
     occurrences,
-    canSubmit: Boolean(draft) && !saving,
+    selfProviderId: reference ? preferredProviderId(reference, user) : null,
+    canSubmit: Boolean(reference) && !planLoading && !saving,
     saving,
     set,
     selectPatient,

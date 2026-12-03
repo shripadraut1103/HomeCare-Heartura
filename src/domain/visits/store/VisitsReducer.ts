@@ -7,6 +7,7 @@ import type { Visit, VisitStatus } from '@/domain/visits/interfaces/VisitInterfa
 import {
   changeVisitStatusAction,
   createAppointmentsAction,
+  deleteVisitAction,
   fetchSchedulingReferenceAction,
   fetchVisitAction,
   fetchVisitsAction,
@@ -96,6 +97,10 @@ const VisitsReducer = createSlice({
       })
       .addCase(createAppointmentsAction.fulfilled, (state, action) => {
         if (!('error' in action.payload)) upsert(state, action.payload.data);
+      })
+      .addCase(deleteVisitAction.fulfilled, (state, action) => {
+        if ('error' in action.payload) return;
+        state.items = state.items.filter((item) => item.id !== action.meta.arg.visitId);
       })
       .addCase(rescheduleVisitAction.fulfilled, (state, action) => {
         if ('error' in action.payload) return;

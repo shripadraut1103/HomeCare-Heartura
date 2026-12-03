@@ -90,6 +90,7 @@ export interface PreferencesState {
   biometricUnlock: boolean;
   organization: string;
   apiEnv: SwitchableEnv | null;
+  adHocVisitIds?: string[];
 }
 
 export interface BlockedDay {

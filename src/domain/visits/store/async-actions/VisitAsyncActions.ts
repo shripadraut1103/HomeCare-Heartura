@@ -67,3 +67,11 @@ export const rescheduleVisitAction = createAsyncThunk<
 >(VISITS_REDUCER + '/rescheduleVisit', async ({ visitId, body }) =>
   VisitService.rescheduleAppointment(visitId, body)
 );
+
+export const deleteVisitAction = createAsyncThunk<
+  ServiceResult<null>,
+  { visitId: string; version: number },
+  { state: RootState }
+>(VISITS_REDUCER + '/deleteVisit', async ({ visitId, version }) =>
+  VisitService.deleteAppointment(visitId, version)
+);

@@ -55,6 +55,7 @@ export interface ApiAppointment {
   evv_required: boolean;
   payer: string;
   payer_label: string;
+  insurer: string;
   status: string;
   status_label: string;
   status_note: string;
@@ -66,7 +67,32 @@ export interface ApiAppointment {
   conflict_overridden: boolean;
   conflict_reason: string;
   created_by_name: string;
+  next_step: ApiVisitNextStep | null;
+  note_status: ApiVisitNoteStatus | null;
+  is_first_visit: boolean;
   version: number;
   created_at: string;
   updated_at: string;
+}
+
+export type ApiVisitNoteState = 'draft' | 'signed' | null;
+
+export interface ApiVisitNoteStatus {
+  evaluation: ApiVisitNoteState;
+  care_plan: ApiVisitNoteState;
+  daily_note: ApiVisitNoteState;
+}
+
+export interface ApiVisitNextStep {
+  note_type: 'evaluation' | 'care_plan' | 'daily_note';
+  action: 'start' | 'continue' | 'view';
+  label: string;
+  assessment: string | null;
+}
+
+export interface ApiVisitHistoryEntry {
+  at: string;
+  by: string;
+  action: string;
+  detail: string;
 }

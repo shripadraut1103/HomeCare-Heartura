@@ -17,7 +17,9 @@ import {
 } from '@/domain/schedule/components/BookingCheckSummary';
 import { PatientPicker } from '@/domain/schedule/components/PatientPicker';
 import { useAppointmentForm } from '@/domain/schedule/hooks/useAppointmentForm';
-import { parseIsoDate } from '@/utils/dateFormat';
+import { addAdHocVisit } from '@/domain/profile/store/PreferencesReducer';
+import { useAppDispatch } from '@/store/hooks';
+import { formatNumericDate, parseIsoDate } from '@/utils/dateFormat';
 
 type VisitFor = 'new' | 'cancelled' | 'rescheduled';
 
@@ -53,17 +55,32 @@ function durationOptions(rule: { min: number; max: number; step: number }, perUn
 }
 
 export default function CreateVisitScreen() {
-  const { patientId, date } = useLocalSearchParams<{ patientId?: string; date?: string }>();
+  const { patientId, date, adHoc } = useLocalSearchParams<{
+    patientId?: string;
+    date?: string;
+    adHoc?: string;
+  }>();
+  const pointOfCare = adHoc === '1';
+  const dispatch = useAppDispatch();
   const [visitFor, setVisitFor] = useState<VisitFor>('new');
   const form = useAppointmentForm({
-    date: date ? parseIsoDate(date) : undefined,
+    date: date && !pointOfCare ? parseIsoDate(date) : undefined,
     patientId,
     startNow: true,
     duration: DEFAULT_MINUTES,
+    onCreated: pointOfCare
+      ? ([created]) => {
+          if (!created) return router.back();
+          dispatch(addAdHocVisit(created.id));
+          router.replace({ pathname: '/start-note', params: { appointment: created.id } });
+        }
+      : undefined,
   });
   const { patient, scheduling, values } = form;
   const reference = scheduling.reference;
   const ready = Boolean(patient && form.plan && reference);
+  const ownVisit =
+    pointOfCare && Boolean(values.provider) && values.provider === form.selfProviderId;
   const durations = reference
     ? durationOptions(reference.duration, reference.minutes_per_unit)
     : [];
@@ -165,7 +182,7 @@ export default function CreateVisitScreen() {
               value={values.provider}
               onChange={(value) => form.set('provider', value)}
               error={form.errors.provider?.message}
-              disabled={form.providers.length < 2}
+              disabled={ownVisit || form.providers.length < 2}
             />
           </View>
         </View>
@@ -193,7 +210,7 @@ export default function CreateVisitScreen() {
               text={
                 form.evvRequired
                   ? 'EVV required · clock in and out with GPS.'
-                  : 'EVV exempt · no clock in needed.'
+                  : 'EVV exempt · the caregiver signs the note.'
               }
             />
           ) : null}
@@ -201,13 +218,23 @@ export default function CreateVisitScreen() {
 
         <View style={styles.pair}>
           <View style={styles.flex}>
-            <DateTimeField
-              label="Date"
-              mode="date"
-              value={values.date}
-              onChange={setDay}
-              minimumDate={new Date()}
-            />
+            {pointOfCare ? (
+              <Select
+                label="Date"
+                options={[{ value: 'today', label: `Today · ${formatNumericDate(values.date)}` }]}
+                value="today"
+                onChange={() => undefined}
+                disabled
+              />
+            ) : (
+              <DateTimeField
+                label="Date"
+                mode="date"
+                value={values.date}
+                onChange={setDay}
+                minimumDate={new Date()}
+              />
+            )}
           </View>
           <View style={styles.flex}>
             <DateTimeField

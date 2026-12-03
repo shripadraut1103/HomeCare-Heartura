@@ -1,38 +1,17 @@
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { nanoid } from '@reduxjs/toolkit';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/AppTabs';
-import {
-  OptionListSheet,
-  type OptionListSheetData,
-  type SheetOption,
-} from '@/components/sheet/OptionListSheet';
-import {
-  FLOATING_ACTION_BUTTON_SIZE,
-  FloatingActionButton,
-} from '@/components/ui/FloatingActionButton';
+import { ThemedText } from '@/components/ThemedText';
 import { SegmentedControl, type Segment } from '@/components/ui/SegmentedControl';
 import { TabPanel } from '@/components/ui/TabPanel';
 import { Spacing } from '@/constants/Theme';
-import { usePendingNotes, useProgressNotesDue } from '@/domain/notes/hooks/useNotes';
-import type { PendingNote } from '@/domain/notes/interfaces/NoteInterfaces';
-import { addPendingNote, addProgressNoteDue } from '@/domain/notes/store/NotesReducer';
-import { RecordList } from '@/domain/patients/components/RecordList';
+import { PatientNotesList, ProgressScheduleCard } from '@/domain/notes/components/PatientNotesList';
+import { usePatientNotes, useProgressSchedule } from '@/domain/notes/hooks/usePatientNotes';
 import { useRoutePatient } from '@/domain/patients/hooks/usePatients';
-import type { ChartRecord, RecordDiscipline } from '@/domain/patients/interfaces/PatientInterfaces';
-import {
-  buildPendingNote,
-  buildProgressNoteDue,
-  recordsForTab,
-  type DocumentationTab,
-} from '@/domain/patients/patientRecords';
-import { useProfile } from '@/domain/profile/hooks/useProfile';
 import { useTheme } from '@/hooks/useTheme';
-import { useAppDispatch } from '@/store/hooks';
-import { formatNumericDate, formatTime } from '@/utils/dateFormat';
+
+type DocumentationTab = 'daily' | 'evaluation' | 'progress' | 'discharge';
 
 const TABS: readonly Segment<DocumentationTab>[] = [
   { value: 'daily', label: 'Daily notes' },
@@ -41,6 +20,13 @@ const TABS: readonly Segment<DocumentationTab>[] = [
   { value: 'discharge', label: 'Discharge notes' },
 ];
 
+const NOTE_TYPES: Record<DocumentationTab, string> = {
+  daily: 'daily_note',
+  evaluation: 'evaluation,care_plan',
+  progress: 'progress_note',
+  discharge: 'discharge_summary',
+};
+
 const EMPTY: Record<DocumentationTab, string> = {
   daily: 'No daily notes yet.',
   evaluation: 'No evaluations or care plans yet.',
@@ -48,181 +34,15 @@ const EMPTY: Record<DocumentationTab, string> = {
   discharge: 'No discharge notes yet.',
 };
 
-const DOC_ICON = { ios: 'doc', android: 'description' } as const;
-
-const option = (
-  key: string,
-  label: string,
-  color: SheetOption['color'],
-  background: SheetOption['background']
-): SheetOption => ({ key, label, icon: DOC_ICON, color, background });
-
-const NEW_OPTIONS: Record<Exclude<DocumentationTab, 'daily'>, readonly SheetOption[]> = {
-  evaluation: [
-    option('OT:evaluation', 'OT evaluation', 'toneBlueFg', 'toneBlueBg'),
-    option('PT:evaluation', 'PT evaluation', 'toneAmberFg', 'toneAmberBg'),
-    option('OT:carePlan', 'OT care plan', 'accent', 'toneTealBg'),
-    option('PT:carePlan', 'PT care plan', 'tonePurpleFg', 'tonePurpleBg'),
-  ],
-  progress: [
-    option('OT:progress', 'OT progress / discharge note', 'toneBlueFg', 'toneBlueBg'),
-    option('PT:progress', 'PT progress / discharge note', 'toneAmberFg', 'toneAmberBg'),
-  ],
-  discharge: [
-    option('OT:discharge', 'OT discharge note', 'toneBlueFg', 'toneBlueBg'),
-    option('PT:discharge', 'PT discharge note', 'toneAmberFg', 'toneAmberBg'),
-  ],
-};
-
-const DISCIPLINES: readonly RecordDiscipline[] = ['OT', 'PT', 'Speech'];
-
-const toDiscipline = (value: string): RecordDiscipline =>
-  DISCIPLINES.find((discipline) => discipline === value) ?? 'PT';
-
-const EDITOR = {
-  evaluation: '/evaluation/[id]',
-  carePlan: '/care-plan/[id]',
-  daily: '/daily-note/[id]',
-} as const;
-
-const PENDING_PREFIX = 'pending:';
-const DUE_PREFIX = 'due:';
-
 export default function PatientDocumentationScreen() {
   const theme = useTheme();
-  const dispatch = useAppDispatch();
   const tabBarSpace = useTabBarSpace();
-  const provider = useProfile();
-  const { patient, chart } = useRoutePatient();
-  const pendingNotes = usePendingNotes();
-  const dueNotes = useProgressNotesDue();
-  const newSheet = useRef<BottomSheetModal<OptionListSheetData>>(null);
+  const { patient } = useRoutePatient();
   const [tab, setTab] = useState<DocumentationTab>('daily');
+  const notes = usePatientNotes(patient?.id, NOTE_TYPES[tab]);
+  const schedule = useProgressSchedule(patient?.id, tab === 'progress');
 
-  if (!patient || !chart) return null;
-
-  const pendingRecords: ChartRecord[] = pendingNotes
-    .filter((note): note is PendingNote & { draft: NonNullable<PendingNote['draft']> } =>
-      Boolean(note.patientId === patient.id && note.draft && note.kind !== 'coSign')
-    )
-    .map((note) => {
-      const at = new Date(note.draft.visitAt);
-      return {
-        id: `${PENDING_PREFIX}${note.id}`,
-        kind:
-          note.kind === 'dailyNote'
-            ? 'daily'
-            : note.kind === 'carePlan'
-              ? 'carePlan'
-              : 'evaluation',
-        discipline: toDiscipline(note.draft.discipline),
-        title: note.label,
-        date: formatNumericDate(at),
-        time: formatTime(at).toLowerCase(),
-        therapist: provider.name,
-        status: 'pending',
-        visitType: 'Daily visit',
-        minutes: 0,
-      };
-    });
-
-  const dueRecords: ChartRecord[] = dueNotes
-    .filter((note) => note.patientId === patient.id)
-    .map((note) => ({
-      id: `${DUE_PREFIX}${note.id}`,
-      kind: 'progress',
-      discipline: toDiscipline(note.discipline),
-      title: `${note.discipline} progress note`,
-      date: note.servicePeriod.end,
-      therapist: note.therapist,
-      status: 'due',
-      periodStart: note.servicePeriod.start,
-      periodEnd: note.servicePeriod.end,
-      visitNumber: note.visitsCompleted,
-      visitsPerNote: note.visitsPerNote,
-      createdOn: formatNumericDate(new Date(note.visitAt)),
-    }));
-
-  const chartIds = new Set(dueNotes.map((note) => note.id));
-  const visibleRecords = (current: DocumentationTab) => [
-    ...pendingRecords.filter((record) =>
-      current === 'daily'
-        ? record.kind === 'daily'
-        : current === 'evaluation' && record.kind !== 'daily'
-    ),
-    ...(current === 'progress'
-      ? dueRecords.filter((record) => !record.id.startsWith(`${DUE_PREFIX}chart-`))
-      : []),
-    ...recordsForTab(chart.records, current),
-  ];
-
-  const openProgressEditor = (discipline: RecordDiscipline, record?: ChartRecord) => {
-    const id = record ? `chart-${record.id}` : nanoid();
-    if (!chartIds.has(id))
-      dispatch(
-        addProgressNoteDue(
-          buildProgressNoteDue(id, patient, chart, discipline, provider.name, record)
-        )
-      );
-    router.push({ pathname: '/progress-note/[id]', params: { id } });
-  };
-
-  const open = (record: ChartRecord) => {
-    if (record.id.startsWith(PENDING_PREFIX)) {
-      const kind =
-        record.kind === 'daily' ? 'daily' : record.kind === 'carePlan' ? 'carePlan' : 'evaluation';
-      router.push({
-        pathname: EDITOR[kind],
-        params: { id: record.id.slice(PENDING_PREFIX.length) },
-      });
-    } else if (record.id.startsWith(DUE_PREFIX)) {
-      router.push({
-        pathname: '/progress-note/[id]',
-        params: { id: record.id.slice(DUE_PREFIX.length) },
-      });
-    } else if (record.status === 'due') {
-      openProgressEditor(record.discipline, record);
-    } else {
-      router.push({
-        pathname: '/chart-note',
-        params: { patientId: patient.id, recordId: record.id },
-      });
-    }
-  };
-
-  const startNote = (
-    kind: 'evaluation' | 'carePlan' | 'dailyNote',
-    discipline: RecordDiscipline
-  ) => {
-    // TODO: create the draft through the notes API once it exists.
-    const note = buildPendingNote(nanoid(), patient, chart, kind, discipline);
-    dispatch(addPendingNote(note));
-    router.push({
-      pathname: kind === 'dailyNote' ? EDITOR.daily : EDITOR[kind],
-      params: { id: note.id },
-    });
-  };
-
-  const pick = (key: string) => {
-    const [discipline, kind] = key.split(':');
-    if (kind === 'evaluation' || kind === 'carePlan') startNote(kind, toDiscipline(discipline));
-    else openProgressEditor(toDiscipline(discipline));
-  };
-
-  const fab =
-    tab === 'daily'
-      ? {
-          label: 'New visit note',
-          onPress: () =>
-            startNote(
-              'dailyNote',
-              toDiscipline(patient.discipline.split(' · ').find((item) => item !== 'DSP') ?? 'PT')
-            ),
-        }
-      : {
-          label: 'New',
-          onPress: () => newSheet.current?.present({ title: 'New', options: NEW_OPTIONS[tab] }),
-        };
+  if (!patient) return null;
 
   return (
     <View style={styles.container}>
@@ -231,28 +51,28 @@ export default function PatientDocumentationScreen() {
       </View>
       <TabPanel tab={tab}>
         <ScrollView
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: tabBarSpace + FLOATING_ACTION_BUTTON_SIZE },
-          ]}
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace + Spacing.four }]}
+          refreshControl={
+            <RefreshControl refreshing={notes.loading && notes.loaded} onRefresh={notes.refresh} />
+          }
           showsVerticalScrollIndicator={false}>
-          <RecordList
+          {tab === 'progress' ? <ProgressScheduleCard items={schedule.items} /> : null}
+          <PatientNotesList
             key={tab}
-            records={visibleRecords(tab)}
-            carePlans={chart.records.filter((record) => record.kind === 'carePlan')}
+            notes={notes.notes}
+            loading={notes.loading}
+            loaded={notes.loaded}
+            error={notes.error}
+            hasMore={notes.hasMore}
             empty={EMPTY[tab]}
-            onOpen={open}
+            onRetry={notes.refresh}
+            onLoadMore={notes.loadMore}
           />
+          <ThemedText themeColor="textSecondary" style={styles.hint}>
+            To write a note, open the visit from the schedule and tap Start or Continue.
+          </ThemedText>
         </ScrollView>
       </TabPanel>
-      <View style={[styles.fab, { bottom: tabBarSpace - Spacing.two }]}>
-        <FloatingActionButton
-          label={fab.label}
-          accessibilityLabel={fab.label}
-          onPress={fab.onPress}
-        />
-      </View>
-      <OptionListSheet ref={newSheet} onPick={pick} />
     </View>
   );
 }
@@ -273,8 +93,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
   },
-  fab: {
-    position: 'absolute',
-    right: Spacing.three,
+  hint: {
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 20,
   },
 });

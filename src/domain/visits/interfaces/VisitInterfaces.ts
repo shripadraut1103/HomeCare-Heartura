@@ -14,6 +14,12 @@ export interface VisitBooking {
   rescheduledTo: string | null;
 }
 
+export interface VisitNextStep {
+  label: string;
+  noteType: 'evaluation' | 'care_plan' | 'daily_note';
+  assessmentId: string | null;
+}
+
 export interface Visit {
   id: string;
   version?: number;
@@ -41,4 +47,6 @@ export interface Visit {
   documents?: string;
   outcome?: string;
   booking?: VisitBooking;
+  nextStep?: VisitNextStep;
+  hasSignedNote?: boolean;
 }

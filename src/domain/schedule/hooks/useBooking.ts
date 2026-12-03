@@ -6,6 +6,7 @@ import type {
   ApiBookingCheckResult,
   ApiPatientOption,
 } from '@/domain/schedule/interfaces/BookingApi';
+import type { ApiProviderSummary } from '@/domain/visits/interfaces/AppointmentApi';
 import { fetchSchedulingReferenceAction } from '@/domain/visits/store/async-actions/VisitAsyncActions';
 import VisitService from '@/domain/visits/store/services/VisitServices';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -122,5 +123,31 @@ export function useBookingCheck(request: ApiBookingCheckRequest | null) {
     result: current?.value ?? null,
     checking: Boolean(key) && !current,
     error: current?.error ?? null,
+  };
+}
+
+export function useServiceProviders(service: string | null) {
+  const [state, setState] = useState<Keyed<ApiProviderSummary[]> | null>(null);
+
+  useEffect(() => {
+    if (!service) return;
+    let active = true;
+    void VisitService.getServiceProviders(service).then((result) => {
+      if (!active) return;
+      setState(
+        'error' in result
+          ? { key: service, value: null, error: result.error }
+          : { key: service, value: result.data, error: null }
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [service]);
+
+  const current = service && state?.key === service ? state : null;
+  return {
+    providers: current?.value ?? null,
+    loading: Boolean(service) && !current,
   };
 }

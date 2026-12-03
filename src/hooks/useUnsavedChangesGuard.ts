@@ -22,10 +22,14 @@ export function useUnsavedChangesGuard(isDirty: boolean, message: string) {
     });
   });
 
-  const leave = () => {
+  const release = () => {
     allowed.current = true;
+  };
+
+  const leave = () => {
+    release();
     router.back();
   };
 
-  return { leave };
+  return { leave, release };
 }

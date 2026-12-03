@@ -4,8 +4,6 @@ export const PROFILE_REDUCER = 'profile';
 
 export const VISITS_REDUCER = 'visits';
 
-export const NOTES_REDUCER = 'notes';
-
 export const REQUESTS_REDUCER = 'requests';
 
 export const PREFERENCES_REDUCER = 'preferences';
@@ -23,3 +21,5 @@ export const NOTIFICATIONS_REDUCER = 'notifications';
 export const LOGS_REDUCER = 'logs';
 
 export const PATIENT_DOCUMENTS_REDUCER = 'patientDocuments';
+
+export const ASSESSMENTS_REDUCER = 'assessments';

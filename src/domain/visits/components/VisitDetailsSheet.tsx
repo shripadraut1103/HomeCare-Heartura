@@ -4,7 +4,7 @@ import {
   type BottomSheetModal,
 } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
-import { useRef, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,13 +24,24 @@ import {
   RescheduleSheet,
   type RescheduleSheetData,
 } from '@/domain/visits/components/RescheduleSheet';
+import { unitsLines } from '@/domain/visits/appointmentMapper';
+import { useVisitExtras } from '@/domain/visits/hooks/useVisitExtras';
 import { useVisit } from '@/domain/visits/hooks/useVisits';
+import type { ApiVisitHistoryEntry } from '@/domain/visits/interfaces/AppointmentApi';
 import type { Visit } from '@/domain/visits/interfaces/VisitInterfaces';
+import {
+  deleteVisitAction,
+  fetchVisitAction,
+} from '@/domain/visits/store/async-actions/VisitAsyncActions';
 import { VISIT_STATUS } from '@/domain/visits/visitStatus';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { useTheme } from '@/hooks/useTheme';
+import { setToastMessage } from '@/store/common-reducer/ToastReducer';
+import { useAppDispatch } from '@/store/hooks';
+import { confirm } from '@/utils/confirm';
 import { formatRelativeDay, formatTime } from '@/utils/dateFormat';
-import { callPhone, openDirections } from '@/utils/linking';
+import { haptics } from '@/utils/haptics';
+import { callPhone, openDirections, openInMaps } from '@/utils/linking';
 
 const SNAP_POINTS = ['92%'];
 
@@ -78,12 +89,62 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { dismiss } = useBottomSheetModal();
+  const dispatch = useAppDispatch();
   const visit = useVisit(visitId);
+  const extras = useVisitExtras(visit?.id, visit?.version);
+  const [deleting, setDeleting] = useState(false);
 
   if (!visit) return null;
 
   const status = VISIT_STATUS[visit.status];
   const canMove = visit.status === 'scheduled' && Boolean(visit.booking && visit.version);
+  const canDelete = Boolean(visit.version) && !visit.hasSignedNote;
+  const next = visit.nextStep;
+  const startLabel =
+    next?.label ??
+    `${visit.status === 'scheduled' ? 'Start' : 'Continue'} ${visit.visitType.toLowerCase()}`;
+
+  const openNote = () => {
+    dismiss();
+    if (next?.assessmentId) {
+      router.push({ pathname: '/note/[id]', params: { id: next.assessmentId } });
+      return;
+    }
+    router.push({
+      pathname: '/start-note',
+      params: next ? { appointment: visit.id, noteType: next.noteType } : { appointment: visit.id },
+    });
+  };
+
+  const remove = async () => {
+    if (!visit.version || deleting) return;
+    const ok = await confirm({
+      title: 'Delete this visit?',
+      message: 'It is removed from the schedule but kept in the patient’s history.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    const result = await dispatch(deleteVisitAction({ visitId: visit.id, version: visit.version }));
+    setDeleting(false);
+    const payload = deleteVisitAction.fulfilled.match(result) ? result.payload : null;
+    if (payload && !('error' in payload)) {
+      haptics.success();
+      dismiss();
+      dispatch(setToastMessage({ message: 'Visit deleted' }));
+      return;
+    }
+    haptics.error();
+    if (payload?.code === 'EDIT_CONFLICT') void dispatch(fetchVisitAction({ visitId: visit.id }));
+    dispatch(
+      setToastMessage({
+        message: payload?.error ?? 'Couldn’t delete the visit. Try again.',
+        type: 'error',
+      })
+    );
+  };
+
   const edit = () => {
     dismiss();
     router.push({ pathname: '/schedule-appointment', params: { visitId: visit.id } });
@@ -117,7 +178,14 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
         <DetailRow label="Provider">{visit.providerName}</DetailRow>
         <DetailRow label="Location">{visit.location}</DetailRow>
         <DetailRow label="Address">
-          <ThemedText style={detailValueTextStyle}>{visit.address}</ThemedText>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Open ${visit.address} in Maps`}
+            onPress={() => void openInMaps(visit.address)}>
+            <ThemedText themeColor="primary" style={detailValueTextStyle}>
+              {visit.address}
+            </ThemedText>
+          </Pressable>
           {visit.travel ? (
             <Pressable
               accessibilityRole="link"
@@ -142,7 +210,13 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
         <DetailRow label="Payer">{visit.payer}</DetailRow>
         <DetailRow label="Units">
           <ThemedText style={detailValueTextStyle}>{visit.units.summary}</ThemedText>
-          {visit.units.detail ? (
+          {extras.units ? (
+            unitsLines(extras.units).map((line) => (
+              <ThemedText key={line} themeColor="textSecondary" style={detailValueTextStyle}>
+                {line}
+              </ThemedText>
+            ))
+          ) : visit.units.detail ? (
             <ThemedText themeColor="textSecondary" style={detailValueTextStyle}>
               {visit.units.detail}
             </ThemedText>
@@ -150,9 +224,16 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
         </DetailRow>
         {visit.notes ? <DetailRow label="Notes">{visit.notes}</DetailRow> : null}
         {visit.documents ? <DetailRow label="Documents">{visit.documents}</DetailRow> : null}
-        <DetailRow label="Outcome" isLast>
+        <DetailRow label="Outcome" isLast={!extras.history?.length}>
           {visit.outcome ?? 'Hidden for your role'}
         </DetailRow>
+        {extras.history?.length ? (
+          <DetailRow label="History" isLast>
+            {extras.history.map((entry, index) => (
+              <HistoryEntry key={`${entry.at}-${index}`} entry={entry} />
+            ))}
+          </DetailRow>
+        ) : null}
 
         <View style={styles.contactActions}>
           <Button
@@ -200,6 +281,17 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
             />
           </View>
         ) : null}
+        {canDelete ? (
+          <Button
+            title={deleting ? 'Deleting…' : 'Delete visit'}
+            variant="link"
+            color="error"
+            disabled={deleting}
+            style={styles.delete}
+            onPress={() => void remove()}
+            icon={<Icon name={{ ios: 'trash', android: 'delete' }} size={18} color={theme.error} />}
+          />
+        ) : null}
       </BottomSheetScrollView>
 
       <View
@@ -213,8 +305,9 @@ function VisitDetailsContent({ visitId, onChangeStatus, onReschedule }: VisitDet
           style={styles.flex}
           onPress={() => onChangeStatus(visit)}
         />
-        {/* TODO: open the visit flow once its screens exist. */}
-        <Button title={`Start ${visit.visitType.toLowerCase()}`} style={styles.flex} />
+        {visit.status === 'cancelled' || visit.status === 'rescheduled' ? null : (
+          <Button title={startLabel} style={styles.flex} onPress={openNote} />
+        )}
       </View>
     </View>
   );
@@ -234,9 +327,28 @@ function WhenValue({ visit }: { visit: Visit }) {
   );
 }
 
+function HistoryEntry({ entry }: { entry: ApiVisitHistoryEntry }) {
+  const at = new Date(entry.at);
+  const when = Number.isNaN(at.getTime()) ? '' : `${formatRelativeDay(at)}, ${formatTime(at)}`;
+  return (
+    <View style={styles.historyEntry}>
+      <ThemedText style={detailValueTextStyle}>{entry.action}</ThemedText>
+      {entry.detail ? (
+        <ThemedText themeColor="textSecondary" style={detailValueTextStyle}>
+          {entry.detail}
+        </ThemedText>
+      ) : null}
+      <ThemedText themeColor="textSecondary" style={styles.historyMeta}>
+        {[when, entry.by].filter(Boolean).join(' · ')}
+      </ThemedText>
+    </View>
+  );
+}
+
 function PhoneValue({ phone }: { phone: string }) {
   const theme = useTheme();
   const { copied, copy } = useCopyToClipboard();
+  const dispatch = useAppDispatch();
 
   return (
     <View style={styles.phone}>
@@ -252,7 +364,9 @@ function PhoneValue({ phone }: { phone: string }) {
         accessibilityRole="button"
         accessibilityLabel={copied ? 'Copied' : 'Copy phone number'}
         hitSlop={8}
-        onPress={() => copy(phone)}>
+        onPress={() => {
+          void copy(phone).then(() => dispatch(setToastMessage({ message: `Copied ${phone}` })));
+        }}>
         <Icon
           name={
             copied
@@ -315,6 +429,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.three,
     paddingTop: Spacing.three,
+  },
+  delete: {
+    alignSelf: 'center',
+    marginTop: Spacing.three,
+  },
+  historyEntry: {
+    gap: Spacing.half,
+    paddingBottom: Spacing.two,
+  },
+  historyMeta: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   footer: {
     flexDirection: 'row',

@@ -1,4 +1,5 @@
-import { useCallback, useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import { EnvConfig } from '@/config/EnvConfig';
 import { isSameDay } from '@/domain/schedule/calendar';
@@ -37,7 +38,7 @@ export function useVisitsLoader(range: DateRange) {
     if (EnvConfig.apiUrl) void dispatch(fetchVisitsAction({ from, to }));
   }, [dispatch, from, to]);
 
-  useEffect(load, [load]);
+  useFocusEffect(load);
 
   return { loading, error, retry: load };
 }

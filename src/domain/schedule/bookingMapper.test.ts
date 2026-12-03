@@ -101,13 +101,13 @@ describe('bookingMapper', () => {
     expect(serviceOptions(reference, { ...plan, service_plans: [] })).toHaveLength(2);
   });
 
-  it('offers the service’s providers, else the providers of that discipline', () => {
-    expect(providerOptions(reference, plan, 'S8990').map((option) => option.value)).toEqual(['m2']);
+  it('offers the patient’s planned providers, else the providers who give the service', () => {
+    const ids = (options: { value: string }[]) => options.map((option) => option.value);
+    expect(ids(providerOptions(reference, plan, 'S8990'))).toEqual(['m2']);
     const open = { ...plan, service_plans: [{ ...plan.service_plans[0], provider_ids: [] }] };
-    expect(providerOptions(reference, open, 'S8990').map((option) => option.value)).toEqual([
-      'm1',
-      'm2',
-    ]);
+    const servicePeople = [provider('m1', 'Helena Ruiz, DPT', 'pt', 'Physical therapy')];
+    expect(ids(providerOptions(reference, open, 'S8990', servicePeople))).toEqual(['m1']);
+    expect(ids(providerOptions(reference, open, 'S8990'))).toEqual(['m1', 'm2', 'm3']);
   });
 
   it('offers Medicaid only while an authorization covers the date', () => {

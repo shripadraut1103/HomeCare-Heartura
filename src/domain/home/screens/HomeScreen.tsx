@@ -14,6 +14,7 @@ import { NewCaseCard } from '@/domain/home/components/NewCaseCard';
 import { QuickActions } from '@/domain/home/components/QuickActions';
 import { UnscheduledPatientsBanner } from '@/domain/home/components/UnscheduledPatientsBanner';
 import { VisitTimelineItem } from '@/domain/home/components/VisitTimelineItem';
+import { VisitInProgressCard } from '@/domain/home/components/VisitInProgressCard';
 import { useHomeSummary } from '@/domain/home/hooks/useHomeSummary';
 import type { HomeStat } from '@/domain/home/interfaces/HomeInterfaces';
 import { NotificationsSheet } from '@/domain/notifications/components/NotificationsSheet';
@@ -26,6 +27,7 @@ import { ScheduleEmptyState } from '@/domain/schedule/components/ScheduleEmptySt
 import { weekRange } from '@/domain/visits/appointmentMapper';
 import { useTodaysVisits, useVisitsLoader } from '@/domain/visits/hooks/useVisits';
 import type { Visit } from '@/domain/visits/interfaces/VisitInterfaces';
+import { useAppSelector } from '@/store/hooks';
 import { getGreeting } from '@/utils/dateFormat';
 import { getFirstName } from '@/utils/nameFormat';
 
@@ -44,6 +46,9 @@ export default function HomeScreen() {
   const now = new Date();
   const visitCount = todaysVisits.length;
 
+  const adHocIds = useAppSelector((state) => state.preferences.adHocVisitIds ?? []);
+  const inVisit = currentVisit(todaysVisits, adHocIds);
+
   const goToSchedule = () => router.navigate('/schedule');
   const openVisit = (visitId: string) => visitDetailsSheet.current?.present({ visitId });
   const openStat = (stat: HomeStat) => {
@@ -54,6 +59,13 @@ export default function HomeScreen() {
 
   const listHeader = (
     <View style={styles.listHeader}>
+      {inVisit ? (
+        <VisitInProgressCard
+          visit={inVisit}
+          adHoc={adHocIds.includes(inVisit.id)}
+          onContinue={() => continueVisit(inVisit)}
+        />
+      ) : null}
       <GreetingCard
         greeting={getGreeting(now)}
         firstName={getFirstName(summary.providerName)}
@@ -65,7 +77,12 @@ export default function HomeScreen() {
           count={summary.unscheduledPatients}
           onSchedulePress={goToSchedule}
         />
-        <QuickActions onSchedulePress={goToSchedule} />
+        <QuickActions
+          onCreateVisitPress={() =>
+            router.push({ pathname: '/create-visit', params: { adHoc: '1' } })
+          }
+          onSchedulePress={goToSchedule}
+        />
       </View>
       <SectionHeader
         title="Today’s schedule"
@@ -111,14 +128,14 @@ export default function HomeScreen() {
           renderItem={renderVisit}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={
-            visitsLoad.loading || visitsLoad.error ? (
-              <ScheduleEmptyState
-                filtered={false}
-                loading={visitsLoad.loading}
-                error={visitsLoad.error}
-                onRetry={visitsLoad.retry}
-              />
-            ) : undefined
+            <ScheduleEmptyState
+              filtered={false}
+              loading={visitsLoad.loading}
+              error={visitsLoad.error}
+              onRetry={visitsLoad.retry}
+              emptyTitle="No visits today"
+              emptyMessage="Use Create Visit for a visit at the point of care."
+            />
           }
           ListFooterComponent={listFooter}
           ItemSeparatorComponent={VisitSeparator}
@@ -130,6 +147,26 @@ export default function HomeScreen() {
       <VisitDetailsSheet ref={visitDetailsSheet} />
     </ThemedView>
   );
+}
+
+function currentVisit(visits: readonly Visit[], adHocIds: readonly string[]) {
+  const open = visits.filter((visit) => visit.status === 'inProgress');
+  return (
+    open.find((visit) => adHocIds.includes(visit.id)) ??
+    [...open].sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0]
+  );
+}
+
+function continueVisit(visit: Visit) {
+  const next = visit.nextStep;
+  if (next?.assessmentId) {
+    router.push({ pathname: '/note/[id]', params: { id: next.assessmentId } });
+    return;
+  }
+  router.push({
+    pathname: '/start-note',
+    params: next ? { appointment: visit.id, noteType: next.noteType } : { appointment: visit.id },
+  });
 }
 
 function VisitSeparator() {

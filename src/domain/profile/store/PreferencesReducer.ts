@@ -7,11 +7,14 @@ import type {
 } from '@/domain/profile/interfaces/ProfileInterfaces';
 import { PREFERENCES_REDUCER } from '@/store/constants/StoreConstants';
 
+const MAX_AD_HOC_VISITS = 20;
+
 const initialState: PreferencesState = {
   appearance: 'system',
   biometricUnlock: true,
   organization: '',
   apiEnv: null,
+  adHocVisitIds: [],
 };
 
 const PreferencesReducer = createSlice({
@@ -30,9 +33,13 @@ const PreferencesReducer = createSlice({
     setApiEnv: (state, action: PayloadAction<SwitchableEnv>) => {
       state.apiEnv = action.payload;
     },
+    addAdHocVisit: (state, action: PayloadAction<string>) => {
+      const ids = (state.adHocVisitIds ?? []).filter((id) => id !== action.payload);
+      state.adHocVisitIds = [action.payload, ...ids].slice(0, MAX_AD_HOC_VISITS);
+    },
   },
 });
 
 export default PreferencesReducer.reducer;
-export const { setAppearance, setBiometricUnlock, setOrganization, setApiEnv } =
+export const { setAppearance, setBiometricUnlock, setOrganization, setApiEnv, addAdHocVisit } =
   PreferencesReducer.actions;
