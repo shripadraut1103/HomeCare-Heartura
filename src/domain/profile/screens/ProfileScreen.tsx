@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { Button } from '@/components/ui/Button';
 import { DetailRow, detailValueTextStyle } from '@/components/ui/DetailRow';
+import { Icon } from '@/components/ui/Icon';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Radius, Spacing } from '@/constants/Theme';
 import { logoutAction } from '@/domain/auth/store/async-actions/AuthAsyncActions';
@@ -23,7 +24,9 @@ import {
 } from '@/domain/profile/components/ProfileSignatureSheet';
 import { ProfileSummaryCard } from '@/domain/profile/components/ProfileSummaryCard';
 import { useProfile, useProfileLoader } from '@/domain/profile/hooks/useProfile';
+import { licenseExpiry } from '@/domain/profile/licenseExpiry';
 import { useRequestCount, useRequestCountsLoader } from '@/domain/requests/hooks/useRequests';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppDispatch } from '@/store/hooks';
 import { formatNumericDate, parseIsoDate } from '@/utils/dateFormat';
 import { confirm } from '@/utils/confirm';
@@ -40,6 +43,8 @@ export default function ProfileScreen() {
   const loader = useProfileLoader();
   const { reload } = loader;
   const { contact, license, agency, signature } = profile;
+  const theme = useTheme();
+  const expiry = licenseExpiry(license.expiresOn || undefined);
   const signatureSheet = useRef<BottomSheetModal<ProfileSignatureSheetData>>(null);
 
   const loadCounts = useRequestCountsLoader();
@@ -81,6 +86,29 @@ export default function ProfileScreen() {
             </View>
           ) : null}
           <ProfileSummaryCard profile={profile} />
+          {expiry ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.licenseBanner,
+                {
+                  backgroundColor: expiry.kind === 'expired' ? theme.toneRedBg : theme.toneAmberBg,
+                },
+              ]}>
+              <Icon
+                name={{ ios: 'exclamationmark.triangle', android: 'warning' }}
+                size={20}
+                color={expiry.kind === 'expired' ? theme.toneRedFg : theme.toneAmberFg}
+              />
+              <ThemedText
+                themeColor={expiry.kind === 'expired' ? 'toneRedFg' : 'toneAmberFg'}
+                style={styles.licenseText}>
+                {expiry.kind === 'expired'
+                  ? `Your license expired on ${formatIsoDate(license.expiresOn)}. Upload the renewal in the web portal.`
+                  : `Your license expires ${expiry.days === 0 ? 'today' : `in ${expiry.days} ${expiry.days === 1 ? 'day' : 'days'}`} (${formatIsoDate(license.expiresOn)}). Upload the renewal in the web portal.`}
+              </ThemedText>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <SectionHeader title="Professional" />
@@ -260,6 +288,19 @@ function ContactLink({ value, hint, onPress }: ContactLinkProps) {
 }
 
 const styles = StyleSheet.create({
+  licenseBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Radius.medium,
+  },
+  licenseText: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: 600,
+  },
   container: {
     flex: 1,
   },
