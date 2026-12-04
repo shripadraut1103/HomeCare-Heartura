@@ -6,12 +6,16 @@ import type {
   ApiBookingCheckResult,
   ApiPatientOption,
 } from '@/domain/schedule/interfaces/BookingApi';
+import AssessmentService from '@/domain/notes/store/services/AssessmentServices';
+import PatientService from '@/domain/patients/store/services/PatientServices';
+import { intakeFrom, type Intake } from '@/domain/schedule/visitReadiness';
 import type { ApiProviderSummary } from '@/domain/visits/interfaces/AppointmentApi';
 import { fetchSchedulingReferenceAction } from '@/domain/visits/store/async-actions/VisitAsyncActions';
 import VisitService from '@/domain/visits/store/services/VisitServices';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 
 const SEARCH_DELAY_MS = 300;
+const INTAKE_PAGE_SIZE = 50;
 const CHECK_DELAY_MS = 400;
 const NOT_BOOKABLE = 'You can’t book visits for this patient.';
 
@@ -149,5 +153,44 @@ export function useServiceProviders(service: string | null) {
   return {
     providers: current?.value ?? null,
     loading: Boolean(service) && !current,
+  };
+}
+
+type Readiness = { key: string; intake: Intake | null; statusNote: string | undefined };
+
+export function useIntake(patientId: string | null, service: string | null, suspended: boolean) {
+  const key = patientId && service ? `${patientId}:${service}:${suspended}` : '';
+  const [state, setState] = useState<Readiness | null>(null);
+
+  useEffect(() => {
+    if (!key || !patientId || !service) return;
+    let active = true;
+    void Promise.all([
+      AssessmentService.getPatientNotes(patientId, {
+        note_type: 'evaluation,care_plan',
+        service,
+        page: 1,
+        page_size: INTAKE_PAGE_SIZE,
+      }),
+      suspended ? PatientService.getPatient(patientId) : Promise.resolve(null),
+    ]).then(([notes, patient]) => {
+      if (!active) return;
+      setState({
+        key,
+        intake: 'error' in notes ? null : intakeFrom(notes.data.results, service),
+        statusNote:
+          patient && !('error' in patient) ? patient.data.status_note || undefined : undefined,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [key, patientId, service, suspended]);
+
+  const current = key && state?.key === key ? state : null;
+  return {
+    intake: current?.intake ?? null,
+    statusNote: current?.statusNote,
+    loading: Boolean(key) && !current,
   };
 }

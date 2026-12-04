@@ -8,6 +8,7 @@ import { useAvailabilityRanges } from '@/domain/profile/hooks/useProfile';
 import type { AvailabilityRange, TimeSlot } from '@/domain/profile/interfaces/ProfileInterfaces';
 import {
   availabilitySchema,
+  SLOTS_ERROR,
   type AvailabilityFormValues,
 } from '@/domain/profile/schemas/availabilitySchema';
 import {
@@ -105,8 +106,10 @@ export function useAvailabilityForm(id: string | undefined) {
 
   const submit = () => {
     form.clearErrors('root.noDays');
+    form.clearErrors('root.slots');
     void form.handleSubmit(
       async (values) => {
+        if (!values.startDate) return;
         if (!values.days.some((day) => day.enabled)) {
           haptics.error();
           form.setError('root.noDays', { message: 'Turn on at least one day.' });
@@ -123,7 +126,7 @@ export function useAvailabilityForm(id: string | undefined) {
           ])
         ) as AvailabilityRange['days'];
         const startDate = toIsoDate(values.startDate);
-        const endDate = toIsoDate(values.endDate);
+        const endDate = toIsoDate(values.endDate ?? aYearLater(values.startDate));
         const range: AvailabilityRange = {
           id: rangeId(startDate, endDate),
           startDate,
@@ -139,9 +142,12 @@ export function useAvailabilityForm(id: string | undefined) {
           return;
         }
         const next = [...others, range].sort((a, b) => a.startDate.localeCompare(b.startDate));
-        if (await save(next, 'Availability saved')) leave();
+        if (await save(next, 'Availability saved · the office can see it')) leave();
       },
-      () => haptics.error()
+      (errors) => {
+        haptics.error();
+        if (errors.days) form.setError('root.slots', { message: SLOTS_ERROR });
+      }
     )();
   };
 
@@ -164,7 +170,8 @@ export function useAvailabilityForm(id: string | undefined) {
     getValues: form.getValues,
     isEditing: existing !== undefined,
     notFound: id !== undefined && existing === undefined,
-    noDaysError: form.formState.errors.root?.noDays?.message,
+    noDaysError:
+      form.formState.errors.root?.noDays?.message ?? form.formState.errors.root?.slots?.message,
     saving,
     submit,
     remove: () => void remove(),

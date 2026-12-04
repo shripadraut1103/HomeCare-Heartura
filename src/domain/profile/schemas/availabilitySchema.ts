@@ -10,18 +10,26 @@ const daySchema = z.object({
   slots: z.array(slotSchema),
 });
 
+export const SLOTS_ERROR = 'Check the slots: each ends after it starts, and slots don’t overlap';
+
 export const availabilitySchema = z
   .object({
-    startDate: z.date(),
-    endDate: z.date(),
+    startDate: z.date().nullable(),
+    endDate: z.date().nullable(),
     days: z.array(daySchema).length(7),
   })
   .superRefine((values, ctx) => {
-    if (toIsoDate(values.endDate) < toIsoDate(values.startDate)) {
+    if (!values.startDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'Pick the date it applies from',
+      });
+    } else if (values.endDate && toIsoDate(values.endDate) < toIsoDate(values.startDate)) {
       ctx.addIssue({
         code: 'custom',
         path: ['endDate'],
-        message: 'Can’t be before the start date',
+        message: '‘To’ must be after ‘Applies from’',
       });
     }
 

@@ -15,6 +15,7 @@ export type FieldProps = {
   onChange: (key: string, value: ApiAnswerValue) => void;
   error?: string;
   serviceCode: string;
+  billingUnits?: { units: number; locked: boolean };
 };
 
 const labelOf = (field: ApiComponentField) => field.label?.trim() || '';

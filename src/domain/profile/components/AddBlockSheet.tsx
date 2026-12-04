@@ -20,6 +20,7 @@ import { Radius, Spacing } from '@/constants/Theme';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { ToggleRow } from '@/domain/profile/components/ToggleRow';
 import { useBlockForm } from '@/domain/profile/hooks/useBlockForm';
+import { useProfile } from '@/domain/profile/hooks/useProfile';
 import type { BlockedDay } from '@/domain/profile/interfaces/ProfileInterfaces';
 import { useTheme } from '@/hooks/useTheme';
 import { haptics } from '@/utils/haptics';
@@ -46,6 +47,11 @@ function AddBlockContent({ block }: BlockSheetData) {
     close
   );
   const isEditing = block !== undefined;
+  const { roleType } = useProfile();
+  const notifyLabel =
+    roleType === 'assistant'
+      ? 'Notify the back office and my supervisor'
+      : 'Notify the back office';
 
   return (
     <BottomSheetView style={{ paddingBottom: insets.bottom + Spacing.three }}>
@@ -90,6 +96,7 @@ function AddBlockContent({ block }: BlockSheetData) {
                 value={field.value}
                 minimumDate={startDate}
                 onChange={field.onChange}
+                onClear={() => field.onChange(null)}
                 error={fieldState.error?.message}
               />
             )}
@@ -115,8 +122,9 @@ function AddBlockContent({ block }: BlockSheetData) {
               name="startTime"
               render={({ field }) => (
                 <DateTimeField
-                  label="From"
+                  label="Start time"
                   mode="time"
+                  required
                   value={field.value}
                   onChange={field.onChange}
                 />
@@ -127,8 +135,9 @@ function AddBlockContent({ block }: BlockSheetData) {
               name="endTime"
               render={({ field, fieldState }) => (
                 <DateTimeField
-                  label="To"
+                  label="End time"
                   mode="time"
+                  required
                   value={field.value}
                   onChange={field.onChange}
                   error={fieldState.error?.message}
@@ -145,7 +154,7 @@ function AddBlockContent({ block }: BlockSheetData) {
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: field.value }}
-              accessibilityLabel="Notify the back office"
+              accessibilityLabel={notifyLabel}
               accessibilityHint="The office sees this block when scheduling"
               onPress={() => {
                 haptics.selection();
@@ -168,7 +177,7 @@ function AddBlockContent({ block }: BlockSheetData) {
                 ) : null}
               </View>
               <View style={styles.notifyBody}>
-                <ThemedText style={styles.notifyTitle}>Notify the back office</ThemedText>
+                <ThemedText style={styles.notifyTitle}>{notifyLabel}</ThemedText>
                 <ThemedText themeColor="textSecondary" style={styles.notifyText}>
                   The office sees this block when scheduling. Untick for a personal block.
                 </ThemedText>

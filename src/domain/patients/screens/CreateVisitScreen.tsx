@@ -17,9 +17,13 @@ import {
 } from '@/domain/schedule/components/BookingCheckSummary';
 import { PatientPicker } from '@/domain/schedule/components/PatientPicker';
 import { useAppointmentForm } from '@/domain/schedule/hooks/useAppointmentForm';
+import { useIntake } from '@/domain/schedule/hooks/useBooking';
+import { createVisitLabel, readinessBlock } from '@/domain/schedule/visitReadiness';
+import { useProfile } from '@/domain/profile/hooks/useProfile';
+import { unitsFor } from '@/domain/notes/noteAnswers';
 import { addAdHocVisit } from '@/domain/profile/store/PreferencesReducer';
 import { useAppDispatch } from '@/store/hooks';
-import { formatNumericDate, parseIsoDate } from '@/utils/dateFormat';
+import { formatNumericDate, parseIsoDate, roundToStep } from '@/utils/dateFormat';
 
 type VisitFor = 'new' | 'cancelled' | 'rescheduled';
 
@@ -42,6 +46,25 @@ const VISIT_FOR: readonly { value: VisitFor; label: string; hint: string }[] = [
 ];
 
 const DEFAULT_MINUTES = 45;
+const DSP_DEFAULT_MINUTES = 180;
+const DSP_DURATION = { min: 60, max: 360, step: 30 };
+
+const hoursLabel = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+};
+
+function dspDurationOptions() {
+  const options = [];
+  for (let minutes = DSP_DURATION.min; minutes <= DSP_DURATION.max; minutes += DSP_DURATION.step) {
+    options.push({
+      value: String(minutes),
+      label: `${hoursLabel(minutes)} · ${unitsFor(minutes)} units`,
+    });
+  }
+  return options;
+}
 
 function durationOptions(rule: { min: number; max: number; step: number }, perUnit: number) {
   const options = [];
@@ -63,11 +86,13 @@ export default function CreateVisitScreen() {
   const pointOfCare = adHoc === '1';
   const dispatch = useAppDispatch();
   const [visitFor, setVisitFor] = useState<VisitFor>('new');
+  const { roleType } = useProfile();
+  const isDsp = roleType === 'dsp';
   const form = useAppointmentForm({
     date: date && !pointOfCare ? parseIsoDate(date) : undefined,
     patientId,
     startNow: true,
-    duration: DEFAULT_MINUTES,
+    duration: isDsp ? DSP_DEFAULT_MINUTES : DEFAULT_MINUTES,
     onCreated: pointOfCare
       ? ([created]) => {
           if (!created) return router.back();
@@ -81,9 +106,29 @@ export default function CreateVisitScreen() {
   const ready = Boolean(patient && form.plan && reference);
   const ownVisit =
     pointOfCare && Boolean(values.provider) && values.provider === form.selfProviderId;
-  const durations = reference
-    ? durationOptions(reference.duration, reference.minutes_per_unit)
-    : [];
+  const suspended = form.plan?.status === 'suspended';
+  const intake = useIntake(
+    isDsp ? null : (values.patientId ?? null),
+    isDsp ? null : values.service,
+    suspended
+  );
+  const block = form.plan
+    ? readinessBlock({
+        roleType,
+        intake: intake.intake,
+        patientName: form.plan.name,
+        patientStatus: form.plan.status,
+        statusNote: intake.statusNote,
+        payer: values.payer,
+        units: form.check.result?.units ?? null,
+      })
+    : null;
+  const action = form.needsOverride ? 'Create Anyway' : createVisitLabel(intake.intake, isDsp);
+  const durations = isDsp
+    ? dspDurationOptions()
+    : reference
+      ? durationOptions(reference.duration, reference.minutes_per_unit)
+      : [];
 
   const setDay = (day: Date) => {
     form.changeDate(day);
@@ -120,9 +165,9 @@ export default function CreateVisitScreen() {
             onPress={() => router.back()}
           />
           <Button
-            title={form.needsOverride ? 'Create Anyway' : 'Create Visit'}
+            title={action}
             style={styles.submit}
-            disabled={!form.canSubmit}
+            disabled={!form.canSubmit || block !== null || intake.loading}
             loading={form.saving}
             accessibilityHint={form.canSubmit ? undefined : 'Fill in the required fields first'}
             onPress={create}
@@ -241,7 +286,7 @@ export default function CreateVisitScreen() {
               label="Start time"
               mode="time"
               value={values.startTime}
-              onChange={(time) => form.set('startTime', time)}
+              onChange={(time) => form.set('startTime', roundToStep(time))}
               error={form.errors.startTime?.message}
             />
           </View>
@@ -272,7 +317,18 @@ export default function CreateVisitScreen() {
           ) : null}
         </View>
 
-        {form.check.result?.units ? <UnitsTiles units={form.check.result.units} /> : null}
+        {form.check.result?.units ? (
+          <UnitsTiles
+            units={form.check.result.units}
+            paNumber={form.check.result.authorization?.pa_number}
+          />
+        ) : null}
+
+        {block ? (
+          <ThemedText themeColor="error" accessibilityRole="alert" style={styles.hint}>
+            {block}
+          </ThemedText>
+        ) : null}
 
         <CheckNotes
           result={form.check.result}

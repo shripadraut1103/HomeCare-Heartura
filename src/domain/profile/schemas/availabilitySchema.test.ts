@@ -55,4 +55,10 @@ describe('availabilitySchema', () => {
     expect(errorPaths(values(monday, { endDate: new Date(2026, 7, 31) }))).toEqual(['endDate']);
     expect(errorPaths(values(monday, { endDate: new Date(2026, 8, 1) }))).toEqual([]);
   });
+
+  it('needs the start date and lets the end date be left empty', () => {
+    const monday = [slot('08:00', '17:00')];
+    expect(errorPaths(values(monday, { startDate: null }))).toEqual(['startDate']);
+    expect(errorPaths(values(monday, { endDate: null }))).toEqual([]);
+  });
 });

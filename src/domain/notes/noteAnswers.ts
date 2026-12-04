@@ -204,3 +204,36 @@ export function answerErrors(details: Record<string, unknown>): Record<string, s
 }
 
 export const fieldErrorKey = (componentId: string, key: string) => `${componentId}.${key}`;
+
+export const UNIT_MINUTES = 15;
+
+export const unitsFor = (minutes: number) => Math.max(0, Math.round(minutes / UNIT_MINUTES));
+
+export function firstBillingField(components: readonly ApiNoteComponent[]) {
+  for (const component of [...components].sort((a, b) => a.position - b.position)) {
+    const field = component.schema.fields.find((item) => item.type === 'cpt_codes');
+    if (field) return { componentId: component.id, key: field.key };
+  }
+  return null;
+}
+
+export function followBillingUnits(
+  components: readonly ApiNoteComponent[],
+  answers: ApiAnswers,
+  units: number,
+  previous: number | null,
+  locked: boolean
+): ApiAnswers {
+  const target = firstBillingField(components);
+  if (!target) return answers;
+  const section = answers[target.componentId] ?? {};
+  const lines = answerRows(section[target.key]);
+  if (lines.length === 0) return answers;
+  const current = answerText(lines[0].units);
+  const follows = locked || current === '' || (previous !== null && current === String(previous));
+  if (!follows || current === String(units)) return answers;
+  const nextLines = lines.map((line, index) =>
+    index === 0 ? { ...line, units: String(units) } : line
+  );
+  return { ...answers, [target.componentId]: { ...section, [target.key]: nextLines } };
+}

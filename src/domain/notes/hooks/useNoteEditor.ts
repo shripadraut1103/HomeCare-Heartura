@@ -14,6 +14,7 @@ import {
   answerErrors,
   cleanAnswers,
   fieldErrorKey,
+  followBillingUnits,
   withDefaults,
 } from '@/domain/notes/noteAnswers';
 import { NoteSaver, type SaveResult } from '@/domain/notes/noteSaver';
@@ -35,8 +36,14 @@ import type { ServiceError, ServiceResult } from '@/types/ServiceInterfaces';
 import { haptics } from '@/utils/haptics';
 
 export const AUTOSAVE_DELAY_MS = 5000;
+export const OFFLINE_RETRY_MS = 20_000;
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict' | 'offline';
+
+const OFFLINE_NOTE =
+  'You’re offline. Keep this note open; your changes sync when you’re back online.';
+const OFFLINE_CLOCK =
+  'No signal. Clock in and out need internet for now. Try again when you’re back online.';
 
 type WriteResult = ServiceResult<ApiNoteWriteResult>;
 
@@ -62,7 +69,9 @@ export function useNoteEditor(id: string | undefined) {
   const answersRef = useRef<ApiAnswers>({});
   const componentsRef = useRef<readonly ApiNoteComponent[]>(NO_COMPONENTS);
   const conflictRef = useRef(false);
+  const offlineRef = useRef(false);
   const readOnlyRef = useRef(true);
+  const billingUnitsRef = useRef<number | null>(null);
 
   const [saver] = useState(
     () =>
@@ -127,6 +136,12 @@ export function useNoteEditor(id: string | undefined) {
 
   const fail = useCallback(
     (error: ServiceError) => {
+      if (error.code === 'NETWORK_ERROR') {
+        if (!offlineRef.current) toast(OFFLINE_NOTE, 'warning');
+        offlineRef.current = true;
+        setStatus('offline');
+        return;
+      }
       haptics.error();
       if (error.code === 'EDIT_CONFLICT') {
         conflictRef.current = true;
@@ -162,10 +177,14 @@ export function useNoteEditor(id: string | undefined) {
       fail(outcome.error);
       return false;
     }
+    if (offlineRef.current) {
+      offlineRef.current = false;
+      toast('Back online · your changes are saved');
+    }
     if (outcome.kind === 'saved') setSavedAt(new Date());
     setStatus(saver.isSaved(current()) ? 'saved' : 'idle');
     return true;
-  }, [current, fail, loaded, saver]);
+  }, [current, fail, loaded, saver, toast]);
 
   useEffect(() => {
     if (!loaded || readOnly || conflictRef.current) return;
@@ -174,6 +193,12 @@ export function useNoteEditor(id: string | undefined) {
     return () => clearTimeout(timer);
   }, [answers, flush, loaded, readOnly, saver]);
 
+  useEffect(() => {
+    if (status !== 'offline') return;
+    const timer = setInterval(() => void flush(), OFFLINE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [flush, status]);
+
   const flushRef = useRef(flush);
   useEffect(() => {
     flushRef.current = flush;
@@ -181,7 +206,7 @@ export function useNoteEditor(id: string | undefined) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') void flushRef.current();
+      if (state !== 'active' || offlineRef.current) void flushRef.current();
     });
     return () => {
       subscription.remove();
@@ -204,6 +229,18 @@ export function useNoteEditor(id: string | undefined) {
       return next;
     });
     setStatus((previous) => (previous === 'saved' ? 'idle' : previous));
+  }, []);
+
+  const followUnits = useCallback((units: number, locked: boolean) => {
+    if (readOnlyRef.current) return;
+    const previous = billingUnitsRef.current;
+    billingUnitsRef.current = units;
+    setAnswers((current) => {
+      const next = followBillingUnits(componentsRef.current, current, units, previous, locked);
+      if (next === current) return current;
+      answersRef.current = next;
+      return next;
+    });
   }, []);
 
   const runWrite = useCallback(
@@ -359,7 +396,8 @@ export function useNoteEditor(id: string | undefined) {
             void reload();
           }
           haptics.error();
-          toast(payload.error, 'error');
+          if (payload.code === 'NETWORK_ERROR') toast(OFFLINE_CLOCK, 'warning');
+          else toast(payload.error, 'error');
           return false;
         }
         haptics.success();
@@ -384,6 +422,7 @@ export function useNoteEditor(id: string | undefined) {
     busy,
     fieldErrors,
     setValue,
+    followUnits,
     flush,
     reload,
     sign,

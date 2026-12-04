@@ -20,7 +20,7 @@ export default function AvailabilityScreen() {
   useFocusEffect(reload);
 
   return (
-    <SettingsScreenLayout title="Availability">
+    <SettingsScreenLayout title="Availability" subtitle="Your preferred working hours">
       <View style={styles.top}>
         <Button
           title="Add availability"
@@ -28,7 +28,7 @@ export default function AvailabilityScreen() {
           onPress={() => router.push('/edit-availability')}
           icon={<Icon name={{ ios: 'plus', android: 'add' }} size={20} color={theme.onPrimary} />}
         />
-        <InfoNote text="Preferred hours only; visits can still be booked outside these hours when needed." />
+        <InfoNote text="Preferred hours only; visits can still be booked outside them." />
       </View>
       <ResourceGate state={{ loading: !loaded, loaded, error, retry: reload }}>
         {ranges.length === 0 ? (

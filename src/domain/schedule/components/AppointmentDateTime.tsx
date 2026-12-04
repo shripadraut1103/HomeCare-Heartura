@@ -11,7 +11,7 @@ import { CalendarNav } from '@/domain/schedule/components/CalendarNav';
 import { MonthGrid } from '@/domain/schedule/components/MonthGrid';
 import type { AppointmentForm } from '@/domain/schedule/hooks/useAppointmentForm';
 import { useTheme } from '@/hooks/useTheme';
-import { formatNumericDate, formatTime } from '@/utils/dateFormat';
+import { formatNumericDate, formatTime, roundToStep } from '@/utils/dateFormat';
 
 const shortWeekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 
@@ -69,7 +69,7 @@ export function AppointmentDateTime({ form }: { form: AppointmentForm }) {
                 mode="time"
                 required
                 value={field.value}
-                onChange={(time) => form.set('startTime', time)}
+                onChange={(time) => form.set('startTime', roundToStep(time))}
                 error={fieldState.error?.message}
               />
             )}

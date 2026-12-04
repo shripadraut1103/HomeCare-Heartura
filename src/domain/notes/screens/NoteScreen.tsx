@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import {
   OptionListSheet,
@@ -29,7 +29,10 @@ import { NotePatientCard } from '@/domain/notes/components/NotePatientCard';
 import { formatIsoDate, formatTimeText } from '@/domain/notes/formatAnswer';
 import { useNoteEditor, type NoteEditor } from '@/domain/notes/hooks/useNoteEditor';
 import type { ApiAssessment, ApiNoteComponent } from '@/domain/notes/interfaces/AssessmentApi';
-import { missingRequired } from '@/domain/notes/noteAnswers';
+import { firstBillingField, missingRequired, unitsFor } from '@/domain/notes/noteAnswers';
+import { VisitTimeCard } from '@/domain/notes/components/editor/VisitTimeCard';
+import { COPY_ALLOWED_TYPES, copiedFields, timeMismatch } from '@/domain/notes/noteChecks';
+import AssessmentService from '@/domain/notes/store/services/AssessmentServices';
 import { fetchComponentLibraryAction } from '@/domain/notes/store/async-actions/AssessmentAsyncActions';
 import { ROW_ACCENTS } from '@/domain/patients/components/ExpandableRow';
 import { openIsp } from '@/domain/patients/openIsp';
@@ -63,6 +66,8 @@ function saveLine(editor: NoteEditor) {
       return 'Saving…';
     case 'error':
       return 'Not saved';
+    case 'offline':
+      return 'Offline · will sync';
     case 'conflict':
       return 'Changed elsewhere';
     default:
@@ -79,6 +84,16 @@ export default function NoteScreen() {
   const optionsSheet = useRef<BottomSheetModal<OptionListSheetData>>(null);
   const librarySheet = useRef<BottomSheetModal>(null);
   const amendmentSheet = useRef<BottomSheetModal>(null);
+  const [visitUnits, setVisitUnits] = useState(() => unitsFor(note?.visit?.duration_min ?? 0));
+  const lockBilling = note?.visit?.provider.role === 'dsp';
+  const { followUnits: applyUnits } = editor;
+  const followUnits = useCallback(
+    (units: number) => {
+      setVisitUnits(units);
+      applyUnits(units, lockBilling);
+    },
+    [applyUnits, lockBilling]
+  );
 
   const searchLibrary = useCallback(
     async (search: string): Promise<LookupItem[] | null> => {
@@ -148,6 +163,24 @@ export default function NoteScreen() {
       ]
     : [];
   const noteName = note.note_type_label.toLowerCase();
+  const canCopy = COPY_ALLOWED_TYPES.has(note.note_type);
+  const isDsp = lockBilling;
+  const billingField = firstBillingField(note.components);
+
+  const copiedFromPrevious = async () => {
+    if (note.note_type !== 'daily_note' || !note.previous) return [];
+    const previous = await AssessmentService.getAssessment(note.previous.id);
+    if ('error' in previous) return [];
+    return copiedFields(note.components, editor.answers, previous.data);
+  };
+
+  const copiedMessage = (fields: string[]) =>
+    `${fields
+      .slice(0, MAX_LISTED)
+      .map((line) => `• ${line}`)
+      .join('\n')}\n\nThis text matches your note of ${formatIsoDate(
+      note.previous?.visit_date ?? ''
+    )}. Write what happened at this visit.`;
 
   const toast = (message: string) => dispatch(setToastMessage({ message }));
 
@@ -234,6 +267,18 @@ export default function NoteScreen() {
   };
 
   const saveDraft = async () => {
+    const copied = await copiedFromPrevious();
+    if (
+      copied.length &&
+      !(await confirm({
+        title: 'Some text was copied',
+        message: copiedMessage(copied),
+        confirmLabel: 'Save anyway',
+        cancelLabel: 'Edit note',
+      }))
+    ) {
+      return;
+    }
     if (!(await editor.flush())) return;
     toast(`${note.note_type_label} saved as draft`);
     if (canContinue) goToNext();
@@ -241,6 +286,19 @@ export default function NoteScreen() {
   };
 
   const sign = async () => {
+    const copied = await copiedFromPrevious();
+    if (copied.length) {
+      Alert.alert('Copied text can’t be signed', copiedMessage(copied));
+      return;
+    }
+    const time = timeMismatch(note);
+    if (time) {
+      Alert.alert(
+        'Times don’t match',
+        `You clocked ${time.documented} min, but the visit bills ${time.billed} min. The documented time must match the billed time before signing. Ask the office to fix the visit length.`
+      );
+      return;
+    }
     const missing = missingRequired(note.components, editor.answers).map(
       (item) => `${item.section}: ${item.label}`
     );
@@ -384,12 +442,23 @@ export default function NoteScreen() {
               onChange={(value) => void pickTemplate(value)}
             />
           </View>
-          <IconButton
-            icon={{ ios: 'doc.on.doc', android: 'content_copy' }}
-            accessibilityLabel={`Copy from a previous ${noteName}`}
-            onPress={() => (blocked ? undefined : void copyPrevious())}
-          />
+          {canCopy ? (
+            <IconButton
+              icon={{ ios: 'doc.on.doc', android: 'content_copy' }}
+              accessibilityLabel={`Copy from a previous ${noteName}`}
+              onPress={() => (blocked ? undefined : void copyPrevious())}
+            />
+          ) : null}
         </View>
+      ) : null}
+      {note.visit ? (
+        <VisitTimeCard
+          key={`${note.visit.start_time}-${note.visit.duration_min}`}
+          note={note}
+          editable={draft && Boolean(note.appointment) && !blocked}
+          onUnits={followUnits}
+          onSaved={() => void editor.reload()}
+        />
       ) : null}
       <EvvCard note={note} editor={editor} />
       {note.components.length === 0 ? (
@@ -408,6 +477,11 @@ export default function NoteScreen() {
               editor={editor}
               record={note.record}
               serviceCode={note.service_code}
+              billing={
+                billingField && billingField.componentId === component.id
+                  ? { key: billingField.key, units: visitUnits, locked: isDsp }
+                  : null
+              }
               canRemove={draft && note.can_edit_components && !blocked}
               onRemove={(item) => void removeSection(item)}
             />

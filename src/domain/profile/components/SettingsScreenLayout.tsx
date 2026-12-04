@@ -11,17 +11,23 @@ const CONTENT_MAX_WIDTH = 720;
 
 type SettingsScreenLayoutProps = {
   title: string;
+  subtitle?: string;
   children: ReactNode;
   overlay?: ReactNode;
 };
 
-export function SettingsScreenLayout({ title, children, overlay }: SettingsScreenLayoutProps) {
+export function SettingsScreenLayout({
+  title,
+  subtitle,
+  children,
+  overlay,
+}: SettingsScreenLayoutProps) {
   const tabBarSpace = useTabBarSpace();
 
   return (
     <ThemedView type="backgroundScreen" style={styles.container}>
       <SafeAreaView edges={['top']} style={styles.container}>
-        <ScreenHeader title={title} />
+        <ScreenHeader title={title} subtitle={subtitle} />
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
           showsVerticalScrollIndicator={false}>

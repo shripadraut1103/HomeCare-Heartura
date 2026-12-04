@@ -6,13 +6,13 @@ export const blockDaySchema = z
   .object({
     title: z.string().trim().min(1, 'Enter a title'),
     startDate: z.date(),
-    endDate: z.date(),
+    endDate: z.date().nullable(),
     specificHours: z.boolean(),
     startTime: z.date(),
     endTime: z.date(),
     notifyOffice: z.boolean(),
   })
-  .refine((values) => toIsoDate(values.endDate) >= toIsoDate(values.startDate), {
+  .refine((values) => !values.endDate || toIsoDate(values.endDate) >= toIsoDate(values.startDate), {
     path: ['endDate'],
     message: 'Can’t be before the start date',
   })

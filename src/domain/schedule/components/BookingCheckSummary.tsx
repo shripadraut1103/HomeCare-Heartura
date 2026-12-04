@@ -16,7 +16,7 @@ const WARNING = { ios: 'exclamationmark.triangle', android: 'warning' } as const
 
 const count = (value: number | null) => (value === null ? '—' : String(value));
 
-export function UnitsTiles({ units }: { units: ApiUnitsSummary }) {
+export function UnitsTiles({ units, paNumber }: { units: ApiUnitsSummary; paNumber?: string }) {
   const theme = useTheme();
   const tiles = [
     { value: `${units.visit}`, label: 'This visit' },
@@ -27,7 +27,7 @@ export function UnitsTiles({ units }: { units: ApiUnitsSummary }) {
   return (
     <View style={styles.field}>
       <ThemedText themeColor="textSecondary" style={styles.label}>
-        {`Units · week of ${formatNumericDate(parseIsoDate(units.week_start))}`}
+        {`${paNumber ? `Authorization ${paNumber}` : 'Units'} · week of ${formatNumericDate(parseIsoDate(units.week_start))}`}
       </ThemedText>
       <View style={styles.pair}>
         {tiles.map((tile) => (

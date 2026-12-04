@@ -85,7 +85,14 @@ export function GoalsField({ field, section, onChange, error, serviceCode }: Fie
 
 type CptLine = { code: string; units: string; notes?: string; minutes?: string };
 
-export function CptCodesField({ field, section, onChange, error, serviceCode }: FieldProps) {
+export function CptCodesField({
+  field,
+  section,
+  onChange,
+  error,
+  serviceCode,
+  billingUnits,
+}: FieldProps) {
   const theme = useTheme();
   const dispatch = useAppDispatch();
   const sheet = useRef<BottomSheetModal>(null);
@@ -155,6 +162,8 @@ export function CptCodesField({ field, section, onChange, error, serviceCode }: 
               <TextField
                 label="Units"
                 value={line.units}
+                editable={!(index === 0 && billingUnits?.locked)}
+                labelHint={index === 0 && billingUnits ? 'From the visit time' : undefined}
                 keyboardType="number-pad"
                 maxLength={4}
                 onChangeText={(units) => update(index, { units })}
@@ -188,7 +197,16 @@ export function CptCodesField({ field, section, onChange, error, serviceCode }: 
           variant="secondary"
           size="small"
           style={styles.add}
-          onPress={() => save([...lines, { code: '', units: '', [extraKey]: '' }])}
+          onPress={() =>
+            save([
+              ...lines,
+              {
+                code: '',
+                units: lines.length === 0 && billingUnits ? String(billingUnits.units) : '',
+                [extraKey]: '',
+              },
+            ])
+          }
         />
       ) : null}
       <LookupSheet

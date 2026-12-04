@@ -38,6 +38,7 @@ export interface ProviderProfile {
   medicaidNumber?: string;
   license: ProviderLicense;
   supervisor?: string;
+  roleType?: string;
   agencyStartDate: string;
   contact: ProfileContact;
   agency: ProviderAgency;

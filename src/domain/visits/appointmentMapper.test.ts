@@ -150,6 +150,29 @@ describe('appointmentMapper', () => {
     expect(toVisit({ ...step('continue'), status: 'cancelled' }).status).toBe('cancelled');
   });
 
+  it('names the next step and what documents are on file', () => {
+    const at = (
+      note_type: 'evaluation' | 'care_plan' | 'daily_note',
+      action: 'start' | 'continue'
+    ) =>
+      toVisit({
+        ...appointment,
+        next_step: { note_type, action, label: 'Continue evaluation', assessment: null },
+      });
+    expect(at('evaluation', 'start')).toMatchObject({
+      nextStep: { label: 'Start evaluation' },
+      documents: 'Evaluation due · then the care plan and the daily note',
+    });
+    expect(at('care_plan', 'start')).toMatchObject({
+      nextStep: { label: 'Add care plan' },
+      documents: 'Evaluation done · care plan due, then the daily note',
+    });
+    expect(at('daily_note', 'start').nextStep?.label).toBe('Start daily visit');
+    expect(at('evaluation', 'continue').nextStep?.label).toBe('Continue evaluation');
+    const dsp = toVisit({ ...appointment, provider: { ...appointment.provider, role: 'dsp' } });
+    expect(dsp.documents).toBe('Plan of care from the office');
+  });
+
   it('describes the week’s units, what is left and the makeup bucket', () => {
     const units = {
       unit_type: '15 min',

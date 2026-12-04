@@ -111,3 +111,17 @@ export function parseTimeOfDay(value: string, day = new Date()) {
   const [hours, minutes] = value.split(':').map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
 }
+
+export const QUARTER_HOUR = 15;
+
+export function roundToStep(date: Date, step = QUARTER_HOUR) {
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  const rounded = Math.min(Math.round(minutes / step) * step, 24 * 60 - step);
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    Math.floor(rounded / 60),
+    rounded % 60
+  );
+}

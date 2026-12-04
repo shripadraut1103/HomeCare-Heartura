@@ -1,6 +1,6 @@
 import { addDays, startOfMonth, startOfWeek } from '@/domain/schedule/calendar';
 import type { ApiUnitsSummary } from '@/domain/schedule/interfaces/BookingApi';
-import type { ApiAppointment } from '@/domain/visits/interfaces/AppointmentApi';
+import type { ApiAppointment, ApiVisitNextStep } from '@/domain/visits/interfaces/AppointmentApi';
 import type { Visit, VisitStatus } from '@/domain/visits/interfaces/VisitInterfaces';
 import type { ApiVisitStatusChange } from '@/domain/visits/store/services/VisitServices';
 import { formatMonthDay, parseIsoDate, toIsoDate } from '@/utils/dateFormat';
@@ -26,6 +26,29 @@ function visitStatus(appointment: ApiAppointment): VisitStatus {
   if (appointment.next_step?.action === 'continue') return 'inProgress';
   if (appointment.next_step?.action === 'view') return 'completed';
   return status;
+}
+
+const START_LABELS: Record<ApiVisitNextStep['note_type'], string> = {
+  evaluation: 'Start evaluation',
+  care_plan: 'Add care plan',
+  daily_note: 'Start daily visit',
+};
+
+const DOCUMENTS: Record<ApiVisitNextStep['note_type'], string> = {
+  evaluation: 'Evaluation due · then the care plan and the daily note',
+  care_plan: 'Evaluation done · care plan due, then the daily note',
+  daily_note: 'Evaluation and care plan on file',
+};
+
+const stepLabel = (next: ApiVisitNextStep) =>
+  next.action === 'start' ? START_LABELS[next.note_type] : next.label;
+
+function documentsLine(appointment: ApiAppointment) {
+  if (appointment.provider.role === 'dsp') return 'Plan of care from the office';
+  const next = appointment.next_step;
+  if (!next) return undefined;
+  if (next.action === 'view') return 'All notes signed';
+  return DOCUMENTS[next.note_type];
 }
 
 export const toApiVisitStatus = (status: VisitStatus) => API_STATUS[status];
@@ -80,8 +103,9 @@ export function toVisit(appointment: ApiAppointment): Visit {
       rescheduledTo: appointment.rescheduled_to,
     },
     nextStep: next
-      ? { label: next.label, noteType: next.note_type, assessmentId: next.assessment }
+      ? { label: stepLabel(next), noteType: next.note_type, assessmentId: next.assessment }
       : undefined,
+    documents: documentsLine(appointment),
     hasSignedNote: notes ? Object.values(notes).includes('signed') : false,
   };
 }

@@ -93,9 +93,11 @@ export function NoteSectionView({
   canRemove,
   onRemove,
   accent,
+  billing,
 }: {
   component: ApiNoteComponent;
   accent: ThemeColor;
+  billing?: { key: string; units: number; locked: boolean } | null;
   editor: NoteEditor;
   record: Record<string, string>;
   serviceCode: string;
@@ -176,6 +178,7 @@ export function NoteSectionView({
                 record={record}
                 goalNames={goalNames}
                 serviceCode={serviceCode}
+                billingUnits={billing && billing.key === field.key ? billing : undefined}
                 error={editor.fieldErrors[fieldErrorKey(component.id, field.key)]}
                 onChange={(key, value) => editor.setValue(component.id, key, value)}
               />

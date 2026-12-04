@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import type { BlockedDay } from '@/domain/profile/interfaces/ProfileInterfaces';
+import VisitService from '@/domain/visits/store/services/VisitServices';
 import { blockDaySchema, type BlockDayFormValues } from '@/domain/profile/schemas/blockDaySchema';
 import {
   createBlockDayAction,
@@ -11,7 +12,7 @@ import {
   type BlockDayDraft,
 } from '@/domain/profile/store/async-actions/AvailabilityAsyncActions';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
-import { useAppDispatch } from '@/store/hooks';
+import { useAppDispatch, useAppStore } from '@/store/hooks';
 import { parseIsoDate, parseTimeOfDay, toIsoDate, toTimeOfDay } from '@/utils/dateFormat';
 import { haptics } from '@/utils/haptics';
 
@@ -53,10 +54,29 @@ const defaultsFor = (block?: BlockedDay): BlockDayFormValues => {
   };
 };
 
+const MAX_RANGE_DAYS = 62;
+const BOOKED = new Set(['scheduled', 'in_progress', 'completed']);
+
+async function bookedVisitsIn(draft: BlockDayDraft, providerId: string | null) {
+  const last = new Date(parseIsoDate(draft.startDate));
+  last.setDate(last.getDate() + MAX_RANGE_DAYS - 1);
+  const to = draft.endDate < toIsoDate(last) ? draft.endDate : toIsoDate(last);
+  const result = await VisitService.getAppointments({ from: draft.startDate, to });
+  if ('error' in result) return 0;
+  return result.data.filter(
+    (visit) =>
+      BOOKED.has(visit.status) &&
+      (!providerId || visit.provider.id === providerId) &&
+      (!draft.hours ||
+        (visit.start_time.slice(0, 5) < draft.hours.end &&
+          draft.hours.start < visit.end_time.slice(0, 5)))
+  ).length;
+}
+
 const toDraft = (values: BlockDayFormValues): BlockDayDraft => ({
   title: values.title.trim(),
   startDate: toIsoDate(values.startDate),
-  endDate: toIsoDate(values.endDate),
+  endDate: toIsoDate(values.endDate ?? values.startDate),
   hours: values.specificHours
     ? { start: toTimeOfDay(values.startTime), end: toTimeOfDay(values.endTime) }
     : undefined,
@@ -65,6 +85,7 @@ const toDraft = (values: BlockDayFormValues): BlockDayDraft => ({
 
 export function useBlockForm(block: BlockedDay | undefined, onSaved: () => void) {
   const dispatch = useAppDispatch();
+  const { getState } = useAppStore();
   const [saving, setSaving] = useState(false);
   const form = useForm<BlockDayFormValues>({
     resolver: zodResolver(blockDaySchema),
@@ -77,7 +98,8 @@ export function useBlockForm(block: BlockedDay | undefined, onSaved: () => void)
 
   const changeStartDate = (date: Date) => {
     form.setValue('startDate', date, { shouldDirty: true });
-    if (toIsoDate(form.getValues('endDate')) < toIsoDate(date)) {
+    const endDate = form.getValues('endDate');
+    if (endDate && toIsoDate(endDate) < toIsoDate(date)) {
       form.setValue('endDate', date, { shouldDirty: true });
     }
     if (form.formState.isSubmitted) void form.trigger('endDate');
@@ -119,8 +141,19 @@ export function useBlockForm(block: BlockedDay | undefined, onSaved: () => void)
       return;
     }
     haptics.success();
-    dispatch(setToastMessage({ message: `${block ? 'Updated' : 'Blocked'}: ${draft.title}` }));
     onSaved();
+    if (block) {
+      dispatch(setToastMessage({ message: `Updated: ${draft.title}` }));
+      return;
+    }
+    const booked = await bookedVisitsIn(draft, getState().availability.providerId);
+    dispatch(
+      setToastMessage({
+        message: booked
+          ? `Block added · ${draft.title} · ${booked} booked ${booked === 1 ? 'visit falls' : 'visits fall'} in it.`
+          : `Block added · ${draft.title}`,
+      })
+    );
   };
 
   const submit = () => {

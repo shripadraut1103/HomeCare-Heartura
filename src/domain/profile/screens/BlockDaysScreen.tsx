@@ -14,7 +14,7 @@ import { AddBlockSheet, type BlockSheetData } from '@/domain/profile/components/
 import { MenuRow, type MenuRowTone } from '@/domain/profile/components/MenuRow';
 import { ProfileCard } from '@/domain/profile/components/ProfileCard';
 import { SettingsScreenLayout } from '@/domain/profile/components/SettingsScreenLayout';
-import { useBlockDaysLoader, useBlockedDays } from '@/domain/profile/hooks/useProfile';
+import { useBlockDaysLoader, useBlockedDays, useProfile } from '@/domain/profile/hooks/useProfile';
 import type { BlockedDay } from '@/domain/profile/interfaces/ProfileInterfaces';
 import {
   deleteBlockDayAction,
@@ -24,6 +24,7 @@ import {
 import { useTheme } from '@/hooks/useTheme';
 import { setToastMessage } from '@/store/common-reducer/ToastReducer';
 import { useAppDispatch } from '@/store/hooks';
+import { confirm } from '@/utils/confirm';
 import { formatNumericDate, formatTime, parseIsoDate, parseTimeOfDay } from '@/utils/dateFormat';
 import { haptics } from '@/utils/haptics';
 
@@ -31,7 +32,14 @@ const TONES: readonly MenuRowTone[] = ['blue', 'amber', 'teal', 'purple', 'rose'
 
 const formatTimeOfDay = (value: string) => formatTime(parseTimeOfDay(value)).toLowerCase();
 
-const describeBlock = (block: BlockedDay) => {
+const sharedWith = (block: BlockedDay, supervisor: string | undefined) =>
+  !block.notifyOffice
+    ? 'Not shared (personal)'
+    : supervisor
+      ? `Office and ${supervisor} notified`
+      : 'Office notified';
+
+const describeBlock = (block: BlockedDay, supervisor: string | undefined) => {
   const start = formatNumericDate(parseIsoDate(block.startDate));
   const dates =
     block.endDate === block.startDate
@@ -40,15 +48,15 @@ const describeBlock = (block: BlockedDay) => {
   const hours = block.hours
     ? `${formatTimeOfDay(block.hours.start)} – ${formatTimeOfDay(block.hours.end)}`
     : 'All day';
-  return [dates, hours, block.notifyOffice ? 'Office notified' : 'Not shared with office'].join(
-    ' · '
-  );
+  return [dates, hours, sharedWith(block, supervisor)].join(' · ');
 };
 
 export default function BlockDaysScreen() {
   const theme = useTheme();
   const dispatch = useAppDispatch();
   const blockedDays = useBlockedDays();
+  const profile = useProfile();
+  const supervisor = profile.roleType === 'assistant' ? profile.supervisor : undefined;
   const { loaded, error, reload } = useBlockDaysLoader();
   const sheet = useRef<BottomSheetModal<BlockSheetData>>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -56,6 +64,14 @@ export default function BlockDaysScreen() {
 
   const remove = async (block: BlockedDay) => {
     haptics.tap();
+    const ok = await confirm({
+      title: 'Remove this block?',
+      message: block.title,
+      confirmLabel: 'Remove',
+      cancelLabel: 'Keep',
+      destructive: true,
+    });
+    if (!ok) return;
     setRemoving(block.id);
     const result = await dispatch(deleteBlockDayAction(block));
     setRemoving(null);
@@ -106,9 +122,9 @@ export default function BlockDaysScreen() {
                     icon={{ ios: 'xmark.circle', android: 'cancel' }}
                     tone={TONES[index % TONES.length]}
                     title={block.title}
-                    subtitle={describeBlock(block)}
+                    subtitle={describeBlock(block, supervisor)}
                     chevron={false}
-                    onPress={() => sheet.current?.present({ block })}
+                    onPress={() => (removing ? undefined : void remove(block))}
                     trailing={
                       removing === block.id ? (
                         <ActivityIndicator style={styles.delete} />

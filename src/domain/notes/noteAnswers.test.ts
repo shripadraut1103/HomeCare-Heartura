@@ -2,6 +2,8 @@ import type { ApiComponentField, ApiNoteComponent } from '@/domain/notes/interfa
 import {
   answerErrors,
   cleanAnswers,
+  followBillingUnits,
+  unitsFor,
   isAnswerable,
   isEmptyAnswer,
   missingRequired,
@@ -126,5 +128,37 @@ describe('answerErrors', () => {
       answerErrors({ answers: { c1: { f_2: ['Too long.'] }, 'c2.f_4': 'Signature too large.' } })
     ).toEqual({ 'c1.f_2': 'Too long.', 'c2.f_4': 'Signature too large.' });
     expect(answerErrors({})).toEqual({});
+  });
+});
+
+describe('billing units', () => {
+  const cpt = (key: string) =>
+    ({ key, type: 'cpt_codes', variant: 'billing' }) as ApiComponentField;
+  const components = [component('c1', [cpt('codes')])];
+  const lines = (...units: string[]) => ({
+    c1: { codes: units.map((value, index) => ({ code: `9711${index}`, units: value })) },
+  });
+  const firstUnits = (answers: ReturnType<typeof lines>) => answers.c1.codes[0].units;
+
+  it('turns minutes into 15-minute units', () => {
+    expect(unitsFor(180)).toBe(12);
+    expect(unitsFor(45)).toBe(3);
+    expect(unitsFor(52)).toBe(3);
+  });
+
+  it('fills an empty first line and follows the old default, but keeps an edit', () => {
+    expect(firstUnits(followBillingUnits(components, lines(''), 12, null, false) as never)).toBe(
+      '12'
+    );
+    expect(firstUnits(followBillingUnits(components, lines('8'), 12, 8, false) as never)).toBe(
+      '12'
+    );
+    expect(firstUnits(followBillingUnits(components, lines('5'), 12, 8, false) as never)).toBe('5');
+  });
+
+  it('always uses the visit units when locked (DSP), and only on the first line', () => {
+    const next = followBillingUnits(components, lines('5', '2'), 12, 8, true) as never;
+    expect(firstUnits(next)).toBe('12');
+    expect((next as ReturnType<typeof lines>).c1.codes[1].units).toBe('2');
   });
 });

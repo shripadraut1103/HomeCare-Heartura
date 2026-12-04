@@ -53,6 +53,7 @@ export function toProfile(api: ApiMyProfile): ProviderProfile {
       expiresOn: member?.state_licence_expiry ?? '',
     },
     supervisor: member?.supervisor_name || undefined,
+    roleType: member?.role_type || undefined,
     contact: {
       phone: api.phone,
       email: api.email,

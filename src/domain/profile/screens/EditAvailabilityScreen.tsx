@@ -35,8 +35,8 @@ export default function EditAvailabilityScreen() {
   const changeStartDate = (date: Date) => {
     form.setValue('startDate', date, { shouldDirty: true });
     const endDate = form.getValues('endDate');
-    if (toIsoDate(endDate) < toIsoDate(date)) {
-      form.setValue('endDate', date, { shouldDirty: true });
+    if (endDate && toIsoDate(endDate) < toIsoDate(date)) {
+      form.setValue('endDate', null, { shouldDirty: true });
     }
   };
 
@@ -81,11 +81,12 @@ export default function EditAvailabilityScreen() {
           render={({ field, fieldState }) => (
             <DateTimeField
               label="To"
+              labelHint="Optional"
               mode="date"
-              required
               value={field.value}
-              minimumDate={startDate}
+              minimumDate={startDate ?? undefined}
               onChange={field.onChange}
+              onClear={() => field.onChange(null)}
               error={fieldState.error?.message}
             />
           )}
