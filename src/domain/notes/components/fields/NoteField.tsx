@@ -11,6 +11,7 @@ import { TextField } from '@/components/ui/TextField';
 import { Radius, Spacing, type ThemeColor } from '@/constants/Theme';
 import { CptCodesField, GoalsField } from '@/domain/notes/components/fields/LookupFields';
 import { GridField, TableField } from '@/domain/notes/components/fields/MatrixFields';
+import { NoteTextField } from '@/domain/notes/components/fields/NoteTextField';
 import { SignatureField } from '@/domain/notes/components/fields/SignatureField';
 import {
   FieldLabel,
@@ -111,6 +112,17 @@ function EditableField(props: NoteFieldProps) {
 
   switch (field.type) {
     case 'short_text':
+      return (
+        <NoteTextField
+          label={field.unit ? `${label} (${field.unit})` : label}
+          required={field.required}
+          error={error}
+          value={answerText(value)}
+          onChange={set}
+          multiline={false}
+          maxLength={TEXT_MAX}
+        />
+      );
     case 'email':
     case 'phone':
     case 'ssn':
@@ -130,15 +142,14 @@ function EditableField(props: NoteFieldProps) {
       );
     case 'paragraph':
       return (
-        <TextField
+        <NoteTextField
           label={label}
           required={field.required}
           error={error}
           value={answerText(value)}
-          onChangeText={set}
+          onChange={set}
           multiline
           maxLength={PARAGRAPH_MAX}
-          style={styles.paragraphInput}
         />
       );
     case 'single':
@@ -446,10 +457,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 23,
     fontWeight: 400,
-  },
-  paragraphInput: {
-    minHeight: 110,
-    textAlignVertical: 'top',
   },
   bullet: {
     flexDirection: 'row',

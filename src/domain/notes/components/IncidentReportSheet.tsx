@@ -113,7 +113,7 @@ function IncidentContent({
           style={styles.input}
           InputComponent={SheetTextInput}
           accessory={
-            <DictationButton label="What happened" onPress={() => inputRef.current?.focus()} />
+            <DictationButton label="What happened" value={description} onChange={setDescription} />
           }
         />
       </View>

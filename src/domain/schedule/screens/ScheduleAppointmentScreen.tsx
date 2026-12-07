@@ -253,7 +253,9 @@ export default function ScheduleAppointmentScreen() {
               accessory={
                 <DictationButton
                   label="scheduling notes"
-                  onPress={() => notesRef.current?.focus()}
+                  value={field.value}
+                  maxLength={500}
+                  onChange={field.onChange}
                 />
               }
             />

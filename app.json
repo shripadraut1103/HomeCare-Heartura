@@ -22,7 +22,10 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.heartura",
       "googleServicesFile": "./google-services.json",
-      "permissions": ["android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT"]
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "output": "server",
@@ -78,6 +81,13 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Heartura uses your location to record EVV clock in and clock out for your visits."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone to dictate visit notes.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to turn your speech into visit note text."
         }
       ]
     ],
